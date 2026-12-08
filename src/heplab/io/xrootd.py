@@ -262,11 +262,12 @@ def iter_chunks(
                 except FileNotFoundError:
                     pass
                 except ValueError as exc:
-                    moved = quarantine(key)
-                    print(
-                        f"heplab: cache entry {key} is damaged ({exc}); moved to {moved}",
-                        file=sys.stderr,
-                    )
+                    moved = quarantine(key, expected=descriptor)
+                    if moved is not None:
+                        print(
+                            f"heplab: cache entry {key} is damaged ({exc}); moved to {moved}",
+                            file=sys.stderr,
+                        )
             if events is None:
                 request = dict(
                     entry_start=start,

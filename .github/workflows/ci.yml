@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/windows-portable-smoke]
   pull_request:
 
 permissions:
@@ -35,10 +35,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "ruff==0.8.4" "mypy==1.14.1" "types-PyYAML>=6"
-      - run: ruff check src tests
-      - run: ruff format --check src tests
-      - run: mypy src
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.1"
+          enable-cache: true
+      - run: uv sync --locked --python 3.12 --extra dev
+      - run: uv run --no-sync ruff check src tests
+      - run: uv run --no-sync ruff format --check src tests
+      - run: uv run --no-sync mypy src
 
   test:
     strategy:
@@ -70,6 +74,13 @@ jobs:
       - run: uv run --no-sync python -m pytest -q
         env:
           HEPLAB_REQUIRE_KERNELS: "1"
+      - name: Replay the offline quickstart
+        env:
+          MPLBACKEND: Agg
+        run: |
+          uv run --offline --no-sync heplab run dimuon --simulation --input examples/dimuon/synthetic-events.json --output artifacts/quickstart-dimuon.json
+          uv run --offline --no-sync heplab reproduce artifacts/quickstart-dimuon.json
+          uv run --offline --no-sync heplab plot artifacts/quickstart-dimuon.json
 
   documentation:
     runs-on: ubuntu-latest
@@ -85,9 +96,12 @@ jobs:
         with:
           version: "0.12.1"
           enable-cache: true
-      - run: uv sync --locked --extra docs --extra dev
+      - run: uv sync --locked --extra docs --extra dev --extra analysis --extra notebook
       - run: uv run --no-sync python tools/check_handbook.py
       - run: uv run --no-sync python tools/run_verification_registry.py
+      - run: uv run --offline --no-sync python tools/verify_curvature.py
+      - run: uv run --offline --no-sync python tools/check_training_gallery.py --execute
+      - run: uv run --offline --no-sync python tools/check_z_boson_notebook.py notebooks/masterclass/z-boson.ipynb
       - run: npm install --prefix .cache/handbook-tools --ignore-scripts --no-audit --no-fund mermaid@12.2.0 jsdom@26.1.0
       - run: node tools/check_mermaid.mjs
       - run: uv run --no-sync python -m mkdocs build --strict --site-dir .cache/handbook-site

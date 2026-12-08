@@ -113,7 +113,8 @@ def test_local_api_job_lifecycle_token_origin_bounds_and_export(tmp_path):
         assert client.get("/workbench").status_code == 404
         assert client.get("/ui/workbench.js").status_code == 404
         assert client.post("/api/v1/jobs", json={}).status_code == 403
-        headers = {"x-heplab-token": client.get("/api/v1/session?include_simulation=false").json()["token"]}
+        token = client.get("/api/v1/session?include_simulation=false").json()["token"]
+        headers = {"x-heplab-token": token}
         assert (
             client.post(
                 "/api/v1/jobs", json={}, headers={**headers, "origin": "https://bad.example"}
@@ -204,9 +205,18 @@ def test_collision_display_keeps_truth_tracks_and_reconstructed_objects_separate
     from heplab.server.workbench import collision_display
 
     truth = {
-        "object_id": 0, "status": 1, "pdg_id": 211, "charge": 1,
-        "pt": 2.0, "energy": 2.01, "px": 2.0, "py": 0.0, "pz": 0.0,
-        "x_mm": 0.2, "y_mm": 0.0, "z_mm": 0.0,
+        "object_id": 0,
+        "status": 1,
+        "pdg_id": 211,
+        "charge": 1,
+        "pt": 2.0,
+        "energy": 2.01,
+        "px": 2.0,
+        "py": 0.0,
+        "pz": 0.0,
+        "x_mm": 0.2,
+        "y_mm": 0.0,
+        "z_mm": 0.0,
     }
     native = {
         "Truth": [

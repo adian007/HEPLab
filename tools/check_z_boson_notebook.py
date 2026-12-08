@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 import tempfile
@@ -37,9 +38,14 @@ def main() -> None:
     from jupyter_client import KernelManager
     from nbclient import NotebookClient
 
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("notebook", type=Path)
-    parser.add_argument("result", type=Path)
+    parser.add_argument(
+        "result", type=Path, nargs="?", help="Workbench export or generate the synthetic lab result"
+    )
     args = parser.parse_args()
     notebook = nbformat.read(args.notebook, as_version=4)
     nbformat.validate(notebook)
@@ -47,7 +53,28 @@ def main() -> None:
     manager = KernelManager(kernel_name="python3")
     manager.kernel_spec.argv[0] = sys.executable
     with tempfile.TemporaryDirectory(prefix="heplab-z-notebook-") as scratch:
-        shutil.copyfile(args.result, Path(scratch) / "heplab-z-boson-result.json")
+        result_path = Path(scratch) / "heplab-z-boson-result.json"
+        if args.result:
+            shutil.copyfile(args.result, result_path)
+        else:
+            from heplab.labs.z_boson import analyze, preview
+            from heplab.physics import invariant_mass
+
+            root = Path(__file__).resolve().parents[1]
+            preset = json.loads(
+                (root / "web/HEPLab.Web/wwwroot/examples/z-boson-preset.json").read_bytes()
+            )
+            artifact = analyze(
+                preset,
+                min_pt_gev=20,
+                max_rel_iso=0.15,
+                require_opposite_charge=True,
+                mass_gev=invariant_mass(*preview(preset)["muons"]),
+                width_answer="b",
+            )
+            if not artifact["fit"] or not artifact["fit"]["success"]:
+                raise ValueError("synthetic Z lab fit did not converge")
+            result_path.write_text(json.dumps(artifact, allow_nan=False), encoding="utf-8")
         client = NotebookClient(notebook, km=manager, timeout=120)
         client.execute(cwd=scratch, cleanup_kc=True)
     by_id = {cell.id: cell for cell in notebook.cells}

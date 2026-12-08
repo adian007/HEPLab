@@ -1,6 +1,6 @@
 # Windows Workbench packaging and acceptance
 
-The [desktop workflow](../../.github/workflows/desktop.yml) builds the x64
+The [desktop workflow](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/.github/workflows/desktop.yml) builds the x64
 Release configuration with Qt 6.8.3 and Visual Studio 2022. It freezes the
 installed HEPLab wheel and the Rust kernel extension into a worker directory.
 The portable bundle includes Qt plugins, the MSVC runtime, and Python 3.12.

@@ -31,7 +31,7 @@ example downloads and generated evidence pages.
 The local Production preview exposed a missing build asset manifest: HTML loaded
 while CSS and JavaScript returned empty HTTP 200 responses. `Program.cs` now loads
 static web assets explicitly for built-DLL previews. The Production runtime check
-in [`tools/check_site_runtime.py`](../../tools/check_site_runtime.py) passes for
+in [`tools/check_site_runtime.py`](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/tools/check_site_runtime.py) passes for
 both Release build and publish output, covering all 19 indexed pages, 17 assets with
 exact source bytes and MIME types under identity/gzip requests, and search JSON.
 CI runs both checks. This verifies local delivery, not public deployment or a WCAG
@@ -75,10 +75,10 @@ remain unresolved; do not infer those from a successful local build.
 | **P2 — done** | The static Z lab and local Workbench could be confused as one runtime. | Readers could infer remote simulation. | The site calls its examples synthetic/static and ships a versioned Workbench setup and artifact without running simulations. |
 | **P2 — source resolved; deploy open** | `/site` and ASP.NET appeared to be competing sources. | Could leave edit/deploy ownership unclear. | ASP.NET is canonical and contract-checked. `/site` is generated/ignored; production deployment still needs an owner and environment evidence. |
 
-Source references: [site content service](../../web/HEPLab.Web/Services/SiteContentService.cs#L12),
-[Razor documentation page](../../web/HEPLab.Web/Pages/Docs.cshtml#L1),
-[site layout](../../web/HEPLab.Web/Pages/Shared/_Layout.cshtml) and
-[project content](../../web/HEPLab.Web/Content/Docs/validation/evidence.md).
+Source references: [site content service](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/web/HEPLab.Web/Services/SiteContentService.cs#L12),
+[Razor documentation page](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/web/HEPLab.Web/Pages/Docs.cshtml#L1),
+[site layout](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/web/HEPLab.Web/Pages/Shared/_Layout.cshtml) and
+[project content](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/web/HEPLab.Web/Content/Docs/validation/evidence.md).
 
 ## Recommended information architecture
 

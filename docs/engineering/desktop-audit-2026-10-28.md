@@ -39,7 +39,7 @@ This injected value is **not an observed engine result**. Normal runs returned r
 
 Fix: define and record the applicable absolute/relative tolerances, evaluate the residual and finiteness against them, and display pass/fail/unknown. Keep numerical conservation separate from experimental validation. Verify both passing and failing payloads. The generator case is source-confirmed; its live collision path was not exercised.
 
-Evidence: [fault-injection screenshot](../../output/playwright/desktop-audit-false-pass-injected.png), [structured browser evidence](../../output/desktop-audit/browser-edge-evidence.json).
+Evidence: fault-injection screenshot (`output/playwright/desktop-audit-false-pass-injected.png`), structured browser evidence (`output/desktop-audit/browser-edge-evidence.json`).
 
 ### 2. P1 workflow gap — Saved work cannot be reopened through the desktop
 
@@ -61,7 +61,7 @@ At normal width, the app warns `Parameters modified · run required`; this mitig
 
 Fix: distinguish immutable result parameters from a draft configuration, provide an explicit “Use this run's settings” action, and keep the stale-result state visible at every supported desktop size. Show useful run labels such as momentum, seed, model, and timestamp alongside IDs.
 
-Evidence: [45 GeV result / 20 GeV form](../../output/playwright/desktop-audit-history-mismatch.png), [minimum window](../../output/playwright/desktop-audit-minimum-size.png).
+Evidence: 45 GeV result / 20 GeV form (`output/playwright/desktop-audit-history-mismatch.png`), minimum window (`output/playwright/desktop-audit-minimum-size.png`).
 
 ### 4. P2 — DY response calculation has almost no visible output
 
@@ -83,7 +83,7 @@ Select DY reference response and set momentum to 1 GeV. The capability report sa
 
 Fix: mirror the relevant cross-field constraints in the form and report the violated condition next to the input. Keep server validation authoritative. After a failed attempt, explicitly identify any still-visible/exportable result as the previous successful run.
 
-Evidence: [browser validation failure](../../output/playwright/desktop-audit-validation-failure.png), `incompatible_config_capability` and `failed_log` in [browser evidence](../../output/desktop-audit/browser-controls-evidence.json).
+Evidence: browser validation failure (`output/playwright/desktop-audit-validation-failure.png`), `incompatible_config_capability` and `failed_log` in browser evidence (`output/desktop-audit/browser-controls-evidence.json`).
 
 ### 6. P2 — An unavailable collision mode looks like a dead Run button
 
@@ -95,7 +95,7 @@ This explains one class of apparently non-working buttons. The disabled Run is i
 
 Fix: display availability and its reason beside the simulation selector, clearly mark unavailable modes, and provide a concrete setup/help route. Ensure the title and previous result cannot imply that a collision event was just computed.
 
-Evidence: [unavailable collision selection](../../output/playwright/desktop-audit-unavailable-collision.png), `session` in [worker evidence](../../output/desktop-audit/worker-evidence.json).
+Evidence: unavailable collision selection (`output/playwright/desktop-audit-unavailable-collision.png`), `session` in worker evidence (`output/desktop-audit/worker-evidence.json`).
 
 ### 7. P2 — Bench exports lack enough identity for a durable scientific record
 
@@ -105,7 +105,7 @@ The bench export contains its parameters, geometry hash, and material reference,
 
 Fix: include a versioned artifact envelope with run ID, software/build identity, model/reference hashes, timestamp, requested/effective configuration, and validation scope. Include the run ID in filenames. Keep this finding scoped to the bench export, rather than assuming other analysis artifacts have the same omissions.
 
-Code: `workbench.js:158–164`; analytic result construction in `workbench.py:229–255`. Evidence: [exported event](../../output/playwright/desktop-audit-event.json).
+Code: `workbench.js:158–164`; analytic result construction in `workbench.py:229–255`. Evidence: exported event (`output/playwright/desktop-audit-event.json`).
 
 ## Physics assessment
 
@@ -125,9 +125,9 @@ Before a research pilot: fix the false pass badges; implement recovery/import of
 
 ## Reproduction assets
 
-- [Packaged-worker harness](../../output/desktop-audit/audit_worker.py) and [full worker evidence](../../output/desktop-audit/worker-evidence.json).
-- [Browser control exercise](../../output/playwright/desktop-audit-controls.js) and [structured control evidence](../../output/desktop-audit/browser-controls-evidence.json).
-- [Browser edge/fault exercise](../../output/playwright/desktop-audit-edge-cases.js) and [structured edge evidence](../../output/desktop-audit/browser-edge-evidence.json).
+- Packaged-worker harness (`output/desktop-audit/audit_worker.py`) and full worker evidence (`output/desktop-audit/worker-evidence.json`).
+- Browser control exercise (`output/playwright/desktop-audit-controls.js`) and structured control evidence (`output/desktop-audit/browser-controls-evidence.json`).
+- Browser edge/fault exercise (`output/playwright/desktop-audit-edge-cases.js`) and structured edge evidence (`output/desktop-audit/browser-edge-evidence.json`).
 
 The browser fault injection modified only the response seen by the isolated test browser. It did not change production source or the persisted physical result. Test response interception was removed afterward.
 

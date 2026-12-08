@@ -68,6 +68,8 @@ web/HEPLab.Web/obj/
 /output/
 
 /data-workspace/
+/validation-worktree/
+/stdout
 **/.ipynb_checkpoints/
 *.whl
 /my-z-*.html

@@ -14,9 +14,9 @@ The UI has strong scientific communication choices: it distinguishes a declared
 analytic pair from collision data, labels display crossings as predictions, and
 states that CMS/DELPHES muon display tracks are IP-assumed ideal-solenoid
 extrapolations rather than fitted tracks or hits. Preserve those labels. Source:
-[workbench markup](../../src/heplab/server/static/index.html#L23),
-[selection/inspector](../../src/heplab/server/static/workbench.js#L937) and
-[Tauri window sizing](../../desktop/src-tauri/tauri.conf.json).
+[workbench markup](https://github.com/adian007/HEPLab/blob/1d0b3dcf910acaa5c64462d9824274a2e6892af6/src/heplab/server/static/index.html#L23),
+[selection/inspector](https://github.com/adian007/HEPLab/blob/1d0b3dcf910acaa5c64462d9824274a2e6892af6/src/heplab/server/static/workbench.js#L937) and
+[Tauri window sizing](https://github.com/adian007/HEPLab/blob/1d0b3dcf910acaa5c64462d9824274a2e6892af6/desktop/src-tauri/tauri.conf.json).
 
 ## Usability risks
 

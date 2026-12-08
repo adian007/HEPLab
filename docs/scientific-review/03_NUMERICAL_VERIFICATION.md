@@ -12,12 +12,12 @@
 | Stochastic draws | SHA-256 of canonical versioned event/object/stage address; open-interval uniform, Box–Muller normal | Independent of iteration order if the address is stable; cross-language encoding and version must be preserved |
 | Histogram | Weighted bin accumulation with `sumw`, `sumw²`, flow bins and event-level variance in analysis | Signed MC weights retained; fit support is narrower than the full weighted histogram support |
 
-Key implementations: [reference.py](../../src/heplab/physics/reference.py#L39),
-[cms_field.py](../../src/heplab/physics/cms_field.py#L75),
-[detector.py](../../src/heplab/physics/detector.py#L145),
-[material.py](../../src/heplab/physics/material.py#L11),
-[random.rs](../../kernels/physics-core/src/random.rs#L18) and
-[dimuon/run.py](../../src/heplab/analyses/dimuon/run.py#L130).
+Key implementations: [reference.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/reference.py#L39),
+[cms_field.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/cms_field.py#L75),
+[detector.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/detector.py#L145),
+[material.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/material.py#L11),
+[random.rs](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/kernels/physics-core/src/random.rs#L18) and
+[dimuon/run.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/analyses/dimuon/run.py#L130).
 
 ## Independent verification run
 

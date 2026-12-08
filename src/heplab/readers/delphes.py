@@ -9,6 +9,7 @@ def read(
     tree="Delphes",
     entry_start=0,
     entry_stop=None,
+    step_size=100_000,
     source_id="",
     allow_unit_weights=False,
     include_truth=True,
@@ -114,7 +115,7 @@ def read(
             leaves,
             entry_start=entry_start,
             entry_stop=entry_stop,
-            step_size=100_000,
+            step_size=step_size,
             library="ak",
         ):
             count = len(arrays)
@@ -219,6 +220,7 @@ def read(
                 },
                 depth_limit=1,
             )
+            entry_start += count
 
 
 def read_events(*args, **kwargs):

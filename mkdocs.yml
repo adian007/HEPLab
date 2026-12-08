@@ -20,6 +20,7 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
 nav:
   - Overview: index.md
+  - Numerical and dimuon evidence: engineering/portfolio-evidence.md
   - Implementation evidence: engineering/implementation.md
   - Native engine build and use: engineering/native-engine.md
   - Handbook: engineering/README.md

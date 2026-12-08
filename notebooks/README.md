@@ -14,14 +14,15 @@ fixtures or runtime discovery.
 | `gallery/04_fit_and_reproducible_report.ipynb` | Fit, provenance and offline export | Synthetic Z artifact | `analysis` |
 | `masterclass/z-boson.ipynb` | Guided Z-boson laboratory | Synthetic Z sample | `notebook`, `analysis` |
 
-The gallery manifest is `gallery/gallery.json`. A notebook is not marked runnable
-until it passes the repository notebook execution test.
+CI executes the four entries in `gallery/gallery.json` in fresh kernels and
+requires the synthetic fit to converge. It also executes the guided masterclass
+with a generated synthetic Workbench artifact and verifies its replay.
 
-> Runnable now: [`masterclass/z-boson.ipynb`](masterclass/z-boson.ipynb), the guided
-> "Rediscover the Z boson" lab (works offline with the synthetic practice sample). The
-> analysis notebooks listed under "Planned" are not checked in yet. See the
-> [engineering interfaces](../docs/engineering/12-interfaces.md) and
-> [delivery plan](../docs/engineering/17-delivery-plan.md).
+```bash
+uv sync --locked --python 3.12 --extra analysis --extra notebook
+uv run --offline --no-sync python tools/check_training_gallery.py --execute
+uv run --offline --no-sync python tools/check_z_boson_notebook.py notebooks/masterclass/z-boson.ipynb
+```
 
 To reproduce a Workbench run, use **Export for Jupyter**, put
 `heplab-z-boson-result.json` next to the notebook, and run all cells in a fresh
@@ -36,15 +37,5 @@ flowchart LR
     A --> V[Interactive explanation and plots]
 ```
 
-One runnable notebook per analysis (primary interface, ADR-0009) plus
-masterclass-guided versions. The gallery lands in Phase 2 with the dimuon
-analysis; notebooks call the public Python API only — no private internals —
-so they double as documentation and CI smoke tests.
-
-Planned:
-
-- `01_dimuon_spectrum.ipynb` — A1, stream a sample, fill the spectrum
-- `02_z_measurement.ipynb` — A2, selection + fit
-- `03_closure_dimuon.ipynb` — A3, sim-vs-data comparison
-- `04_diphoton.ipynb` — A4, H→γγ bump hunt
-- `masterclass/` — guided classroom versions
+The [engineering interface plan](../docs/engineering/12-interfaces.md) tracks the
+separate proposals for measured Z, simulation closure, and diphoton notebooks.

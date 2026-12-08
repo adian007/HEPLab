@@ -170,5 +170,3 @@ def test_worker_module_runs_as_subprocess_without_a_shell(tmp_path):
     )
     hello, reply = (json.loads(line) for line in process.stdout.splitlines())
     assert hello["protocol"] == worker.PROTOCOL and reply["ok"] is True
-
-

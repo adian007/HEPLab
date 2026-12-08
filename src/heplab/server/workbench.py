@@ -76,14 +76,13 @@ def collision_display(native: dict, event: int, *, model_ids: list[str]) -> dict
 
     stable = sorted(
         (
-            particle for particle in native.get("Truth") or []
-            if particle["status"] == 1
-            and finite(particle["pt"])
-            and particle["pt"] >= 0.5
+            particle
+            for particle in native.get("Truth") or []
+            if particle["status"] == 1 and finite(particle["pt"]) and particle["pt"] >= 0.5
         ),
         key=lambda particle: (-particle["pt"], particle["object_id"]),
     )
-    tracks = []
+    tracks: list[dict[str, Any]] = []
     charged_tracks = 0
     for particle in stable:
         components = [particle.get(key) for key in ("energy", "px", "py", "pz")]
@@ -95,7 +94,8 @@ def collision_display(native: dict, event: int, *, model_ids: list[str]) -> dict
         momentum = FourVector(*components)
         vertex_mm = [particle.get(f"{axis}_mm") for axis in "xyz"]
         vertex_known = all(finite(coordinate) for coordinate in vertex_mm)
-        position = tuple(coordinate / 1000 for coordinate in vertex_mm) if vertex_known else (0.0, 0.0, 0.0)
+        vertex = vertex_mm if vertex_known else (0.0, 0.0, 0.0)
+        position = (vertex[0] / 1000, vertex[1] / 1000, vertex[2] / 1000)
         path = {"model": "none"}
         in_bore = math.hypot(*position[:2]) < 3 and abs(position[2]) < 6.25
         if charge and charged_tracks < 96 and in_bore:
@@ -108,24 +108,34 @@ def collision_display(native: dict, event: int, *, model_ids: list[str]) -> dict
                 tolerance = 1e-6 * max(momentum.energy**2, momentum.momentum**2, 1.0)
                 mass = math.sqrt(max(0.0, mass2)) if mass2 >= -tolerance else None
             if mass is not None:
-                on_shell = FourVector(math.hypot(momentum.momentum, mass), momentum.px, momentum.py, momentum.pz)
+                on_shell = FourVector(
+                    math.hypot(momentum.momentum, mass), momentum.px, momentum.py, momentum.pz
+                )
                 path = trajectory(TrackState(position, on_shell, charge, 0.0), max_path=8, step=0.1)
                 if not vertex_known:
                     path["model"] += " (assumed interaction point)"
                 charged_tracks += 1
-        tracks.append({
-            "object_id": len(tracks), "object_kind": "generated", "pdg_id": particle["pdg_id"],
-            "charge": charge, "model_ids": model_ids,
-            "truth": {
-                "source_object_id": particle["object_id"],
-                "position": position,
-                "momentum": {
-                    "energy": momentum.energy, "px": momentum.px,
-                    "py": momentum.py, "pz": momentum.pz,
+        tracks.append(
+            {
+                "object_id": len(tracks),
+                "object_kind": "generated",
+                "pdg_id": particle["pdg_id"],
+                "charge": charge,
+                "model_ids": model_ids,
+                "truth": {
+                    "source_object_id": particle["object_id"],
+                    "position": position,
+                    "momentum": {
+                        "energy": momentum.energy,
+                        "px": momentum.px,
+                        "py": momentum.py,
+                        "pz": momentum.pz,
+                    },
                 },
-            },
-            "points": path.pop("points", []), "trajectory": path,
-        })
+                "points": path.pop("points", []),
+                "trajectory": path,
+            }
+        )
     for collection, pdg_id in (("Muon", 13), ("Electron", 11), ("Photon", 22), ("Jet", 0)):
         objects = sorted(
             (item for item in native.get(collection) or [] if finite(item["pt"])),
@@ -134,20 +144,28 @@ def collision_display(native: dict, event: int, *, model_ids: list[str]) -> dict
         for item in objects[:24]:
             charge = item.get("charge")
             charge = charge if finite(charge) else 0
-            tracks.append({
-                "object_id": len(tracks), "object_kind": "reconstructed",
-                "pdg_id": -pdg_id if pdg_id in (11, 13) and charge > 0 else pdg_id,
-                "charge": charge, "model_ids": model_ids, "points": [],
-                "detector": {**item, "collection": collection}, "trajectory": {"model": "none"},
-            })
+            tracks.append(
+                {
+                    "object_id": len(tracks),
+                    "object_kind": "reconstructed",
+                    "pdg_id": -pdg_id if pdg_id in (11, 13) and charge > 0 else pdg_id,
+                    "charge": charge,
+                    "model_ids": model_ids,
+                    "points": [],
+                    "detector": {**item, "collection": collection},
+                    "trajectory": {"model": "none"},
+                }
+            )
     return {
         "event": event,
         "tracks": tracks,
         "geometry": geometry(),
         "display": (
-            "PYTHIA8 stable particles above 0.5 GeV/c pT, up to 128 displayed, with up to 96 charged "
+            "PYTHIA8 stable particles above 0.5 GeV/c pT, up to 128 displayed, "
+            "with up to 96 charged "
             "ideal-solenoid trajectories. DELPHES muons, electrons, photons and jets are listed "
-            "separately (up to 24 per collection). Trajectories and crossings are model predictions."
+            "separately (up to 24 per collection). "
+            "Trajectories and crossings are model predictions."
         ),
     }
 
@@ -1096,10 +1114,13 @@ class Jobs:
                 result["output_directory"] = str(destination)
                 result["events"] = result["analysis"]["events"]
                 first = next(read_events(destination / "events.root", entry_stop=1))
-                result.update(collision_display(
-                    first, 0,
-                    model_ids=[component["id"] for component in run_model_spec["components"]],
-                ))
+                result.update(
+                    collision_display(
+                        first,
+                        0,
+                        model_ids=[component["id"] for component in run_model_spec["components"]],
+                    )
+                )
                 result["event_info"] = result["analysis"]["event_rows"][0]
             else:
                 count = config.events if config.source_model == "angular_sample" else 1

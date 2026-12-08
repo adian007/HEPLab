@@ -1,7 +1,7 @@
 # HEPLab Education and Training Programme
 
 This operator curriculum is driven by
-[curriculum.json](../../src/heplab/training/curriculum.json). Module and step
+[curriculum.json](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/training/curriculum.json). Module and step
 ids are stable contracts for progress records. The desktop, handbook and
 notebook gallery must map to these ids rather than teaching unverified GUI
 buttons.

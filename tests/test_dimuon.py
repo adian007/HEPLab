@@ -1,4 +1,8 @@
 import json
+import math
+from pathlib import Path
+
+import pytest
 
 from heplab.analyses.dimuon.run import process
 from heplab.cli import main
@@ -52,12 +56,63 @@ def test_dimuon_selection_and_cutflow():
     assert result["histogram"]["entries"] == 1
 
 
+@pytest.mark.parametrize("alternative_pt", [30.0, 70.0])
+def test_measurement_ranks_pairs_before_mass_cut_and_breaks_ties_by_input_order(alternative_pt):
+    event = _event(1, 1, 0)
+    event["EventInfo"].update(certified=True, certification_sha256="a" * 64)
+    event["Trigger"] = {"names": ["HLT_Test"], "fired": [True], "source": "recorded"}
+    first, second = event["Muon"]
+    first.update(pt=70.0, quality_flags=True)
+    second.update(pt=70.0, quality_flags=True)
+    angle = math.pi if alternative_pt == 30.0 else math.pi / 2
+    alternative = dict(second, pt=alternative_pt, phi=angle)
+    assert 60 < invariant_mass(first, alternative) < 120 < invariant_mass(first, second)
+    event["Muon"].append(alternative)
+    result = process(
+        [event],
+        {
+            "validation": {"mode": "measurement"},
+            "trigger": {"paths": ["HLT_Test"]},
+            "selection": {"pairs": {"mass_window": [60, 120]}},
+        },
+    )
+    assert result["candidate_policy"] == "highest_sum_pt"
+    assert result["cutflow"]["opposite_charge_pair"] == 1
+    assert result["cutflow"]["mass_window"] == 0
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {
+            "candidate_policy": "closest_to_reference_mass",
+            "selection": {"pairs": {"reference_mass": 91.2}},
+        },
+        {"candidate_policy": "all_pairs"},
+        {"selection": {"pairs": {"require_opposite_charge": False}}},
+    ],
+)
+def test_measurement_rejects_other_pair_policies(overrides):
+    with pytest.raises(ValueError, match="mass-independent"):
+        process(
+            [],
+            {
+                "validation": {"mode": "measurement"},
+                "trigger": {"paths": ["HLT_Test"]},
+                **overrides,
+            },
+        )
+
+
 def test_cli_json_to_artifact(tmp_path, capsys):
-    source = tmp_path / "events.json"
-    source.write_text(json.dumps([_event(1, 1, 0)]), encoding="utf-8")
+    source = Path(__file__).resolve().parents[1] / "examples" / "dimuon" / "synthetic-events.json"
     output = tmp_path / "result.json"
-    assert main(["run", "dimuon", "--input", str(source), "--output", str(output)]) == 0
+    args = ["run", "dimuon", "--simulation", "--input", str(source), "--output", str(output)]
+    assert main(args) == 0
     result = json.loads(output.read_text(encoding="utf-8"))
+    assert result["cutflow"]["all"] == 3
+    assert result["cutflow"]["selected_muons"] == 2
     assert result["histogram"]["entries"] == 1
+    assert result["masses"] == pytest.approx([91.2], abs=0.001)
     assert result["provenance"]["schema_version"] == 1
     assert "Artifact:" in capsys.readouterr().out

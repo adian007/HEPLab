@@ -99,17 +99,18 @@ def extract_pairs(source: str | Path, entry_start: int, entry_stop: int) -> tupl
         raise ValueError("entry range must be a nonempty nonnegative half-open interval")
     branches = ["run", "luminosityBlock", "event", *MUON_BRANCHES]
     branches += [branch for names in TRIGGERS.values() for branch in names]
-    tree = uproot.open(source, timeout=60)["Events"]
-    available = set(tree.keys())
-    missing = set(branches) - available
-    if missing:
-        raise ValueError(f"NanoAOD source is missing branches: {sorted(missing)}")
-    arrays = tree.arrays(
-        branches,
-        entry_start=min(entry_start, tree.num_entries),
-        entry_stop=min(entry_stop, tree.num_entries),
-        library="ak",
-    )
+    options = {"timeout": 60}
+    if isinstance(source, str) and urllib.parse.urlparse(source).scheme in {"http", "https"}:
+        options.update(handler=uproot.source.http.MultithreadedHTTPSource, num_workers=4)
+    with uproot.open(source, **options) as root:
+        tree = root["Events"]
+        available = set(tree.keys())
+        missing = set(branches) - available
+        if missing:
+            raise ValueError(f"NanoAOD source is missing branches: {sorted(missing)}")
+        entry_start = min(entry_start, tree.num_entries)
+        entry_stop = min(entry_stop, tree.num_entries)
+        arrays = tree.arrays(branches, entry_start=entry_start, entry_stop=entry_stop, library="ak")
     certified_lumis = json.loads(CERTIFICATION.read_text(encoding="utf8"))
     certified = np.asarray(
         [
@@ -171,9 +172,12 @@ def extract_pairs(source: str | Path, entry_start: int, entry_stop: int) -> tupl
     rows = []
     event_count = {
         "entries_read": len(arrays),
-        "entry_start": min(entry_start, tree.num_entries),
-        "entry_stop": min(entry_stop, tree.num_entries),
+        "entry_start": entry_start,
+        "entry_stop": entry_stop,
         "certified_events": int(certified.sum()),
+        "certified_triggered_events": {
+            name: int(ak.sum(mask & certified)) for name, mask in fired.items()
+        },
         "candidate_events": {},
     }
     split_counts = {population: {"training": 0, "heldout": 0} for population in fired}

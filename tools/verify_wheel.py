@@ -34,9 +34,9 @@ assert LumiMask(cert).sha256
 from heplab.server.data_workspace import certification_path
 assert LumiMask(certification_path(pathlib.Path(str(files("heplab")))/"data/cms-samples")).sha256 == LumiMask(cert).sha256
 assert source_snapshot()!=__import__("hashlib").sha256(b"{}").hexdigest()
-import heplab.server
-ui=pathlib.Path(heplab.server.__file__).parent/"static"
-assert all((ui/name).is_file() for name in ("index.html","workbench.css","workbench.js"))
+import yaml
+config=files("heplab").joinpath("analyses", "dimuon", "config.yaml")
+assert yaml.safe_load(config.read_text(encoding="utf-8"))["candidate_policy"]=="highest_sum_pt"
 from heplab.physics.detector import geometry,silicon_stopping_power
 from heplab.physics.calibration import muon_response_parameters
 assert len(geometry()["surfaces"])==9

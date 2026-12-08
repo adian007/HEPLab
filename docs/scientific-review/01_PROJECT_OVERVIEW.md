@@ -66,24 +66,24 @@ that the analytic transport reproduces a CMS detector.
 | Native event workflow | PYTHIA8 and DELPHES through a staged local Linux/WSL runtime | Fixed DY→μμ setup, no pileup; current integration is not a general CMS simulation |
 | Data and result formats | JSON, ROOT, Parquet, YAML manifests, offline HTML, optional OpenUSD | Source-range/provenance-aware workflows in selected paths |
 
-See [root README](../../README.md), [package metadata](../../pyproject.toml),
-[desktop shell configuration](../../desktop/src-tauri/tauri.conf.json),
-[physics-engine guide](../../kernels/README.md) and
-[web project file](../../web/HEPLab.Web/HEPLab.Web.csproj).
+See [root README](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/README.md), [package metadata](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/pyproject.toml),
+[desktop shell configuration](https://github.com/adian007/HEPLab/blob/1d0b3dcf910acaa5c64462d9824274a2e6892af6/desktop/src-tauri/tauri.conf.json),
+[physics-engine guide](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/kernels/README.md) and
+[web project file](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/web/HEPLab.Web/HEPLab.Web.csproj).
 
 ## Implemented capability status
 
 | Capability | Classification | Evidence and limit |
 |---|---|---|
-| Relativistic four-vectors, invariant mass and passive boosts | Implemented; analytic identities independently checked | [reference.py](../../src/heplab/physics/reference.py#L39) |
-| Uniform axial-field vacuum motion and time of flight | Implemented; closed form and invariants checked | [reference.py](../../src/heplab/physics/reference.py#L202) |
-| Geometry guide surfaces and predicted crossings | Implemented; not sensor hits | [detector.py](../../src/heplab/physics/detector.py#L72) |
-| CMS tracker OAE field and RK4 vacuum trajectory | Implemented; pinned software-reference regression, independent integrator grid and curvature/sagitta comparison exist; field measurements and run-era conditions remain unresolved | [cms_field.py](../../src/heplab/physics/cms_field.py#L24), [curvature.py](../../src/heplab/physics/curvature.py), [field evidence](../../src/heplab/data/reference/cms-field-validation.json), [sweep report](../../src/heplab/data/reference/curvature-sweep-v1.json) |
-| Silicon mean stopping-power interpolation | Implemented; held-out agreement against a frozen PDG table | [calibration.py](../../src/heplab/physics/calibration.py#L24) |
-| Highland-core scattering, single-slab energy update, channel digitization | Implemented; educational and unvalidated | [material.py](../../src/heplab/physics/material.py#L11) |
-| Bernoulli efficiency and log-normal object response | Implemented; scoped transfer check against a pinned DY/DELPHES sample, with limitations | [calibration.py](../../src/heplab/physics/calibration.py#L127) |
-| DY collision generation and fast detector response | Implemented in a pinned Linux/WSL chain; not full CMS transport | [pipeline.py](../../src/heplab/sim/pipeline.py#L132) |
-| Muon proper-time survival | Implemented as a separate fixed-momentum vacuum experiment, not coupled to analytic trajectory transport | PDG lifetime, analytic exponential, seeded draws and bounded plane-parallel altitude-to-path conversion are checked. Atmospheric production, air material, showers, energy loss and daughters remain absent. [lifetime.py](../../src/heplab/physics/lifetime.py) |
+| Relativistic four-vectors, invariant mass and passive boosts | Implemented; analytic identities independently checked | [reference.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/reference.py#L39) |
+| Uniform axial-field vacuum motion and time of flight | Implemented; closed form and invariants checked | [reference.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/reference.py#L202) |
+| Geometry guide surfaces and predicted crossings | Implemented; not sensor hits | [detector.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/detector.py#L72) |
+| CMS tracker OAE field and RK4 vacuum trajectory | Implemented; pinned software-reference regression, independent integrator grid and curvature/sagitta comparison exist; field measurements and run-era conditions remain unresolved | [cms_field.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/cms_field.py#L24), [curvature.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/curvature.py), [field evidence](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/data/reference/cms-field-validation.json), [sweep report](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/data/reference/curvature-sweep-v1.json) |
+| Silicon mean stopping-power interpolation | Implemented; held-out agreement against a frozen PDG table | [calibration.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/calibration.py#L24) |
+| Highland-core scattering, single-slab energy update, channel digitization | Implemented; educational and unvalidated | [material.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/material.py#L11) |
+| Bernoulli efficiency and log-normal object response | Implemented; scoped transfer check against a pinned DY/DELPHES sample, with limitations | [calibration.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/calibration.py#L127) |
+| DY collision generation and fast detector response | Implemented in a pinned Linux/WSL chain; not full CMS transport | [pipeline.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/sim/pipeline.py#L132) |
+| Muon proper-time survival | Implemented as a separate fixed-momentum vacuum experiment, not coupled to analytic trajectory transport | PDG lifetime, analytic exponential, seeded draws and bounded plane-parallel altitude-to-path conversion are checked. Atmospheric production, air material, showers, energy loss and daughters remain absent. [lifetime.py](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/physics/lifetime.py) |
 | Quantum spin, weak decay amplitudes, entanglement or field-theory evolution | Absent | Current paths use classical relativistic kinematics, deterministic analytic transport and classical random sampling |
 
 ## Evidence basis and limits

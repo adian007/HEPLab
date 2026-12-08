@@ -10,6 +10,8 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.special import expit, ndtr
 
+from .kinematics import select_candidate_index as select_candidate_index
+
 RESONANCES = {
     "jpsi": {"mass_gev": 3.096900, "window_gev": [2.75, 3.35]},
     "upsilon_1s": {"mass_gev": 9.460300, "window_gev": [8.85, 9.72]},
@@ -19,23 +21,6 @@ RESONANCES = {
 
 EVENT_SPLIT_ALGORITHM = "sha256-run-lumi-event-mod5-v1"
 HELDOUT_MODULUS = 5
-
-
-def select_candidate_index(transverse_momenta: Iterable[tuple[float, float]]) -> int | None:
-    """Choose the pair with the largest scalar pT sum, independent of its mass.
-
-    Pair order is the deterministic tie breaker. The function deliberately
-    accepts no mass, resonance label, or reference value.
-    """
-    candidates = tuple(tuple(pair) for pair in transverse_momenta)
-    if not candidates:
-        return None
-    if any(
-        len(pair) != 2 or any(not math.isfinite(value) or value < 0 for value in pair)
-        for pair in candidates
-    ):
-        raise ValueError("candidate pT values must be finite and nonnegative")
-    return max(range(len(candidates)), key=lambda index: (sum(candidates[index]), -index))
 
 
 def event_split(run: int, luminosity_block: int, event: int) -> str:

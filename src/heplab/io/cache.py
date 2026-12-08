@@ -8,8 +8,10 @@ import re
 import shutil
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
+from .locks import OwnerLock
 from .provenance import config_hash, file_hash
 
 CACHE_VERSION = 2
@@ -41,14 +43,35 @@ def _directory(key: str) -> Path:
     return target
 
 
-def quarantine(key: str) -> Path | None:
+@contextmanager
+def _entry_lock(target: Path):
+    lock = OwnerLock(target.parent / ".locks" / f"{target.name}.lock")
+    if lock.path.is_symlink() or lock.path.parent.is_symlink():
+        raise ValueError("cache lock cannot be a symlink")
+    deadline = time.monotonic() + 5
+    while not lock.acquire():
+        if time.monotonic() >= deadline:
+            raise TimeoutError("could not lock the cache chunk")
+        time.sleep(0.01)
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def quarantine(key: str, *, expected: dict | None = None) -> Path | None:
     """Move a damaged cache entry aside so the chunk can be re-read; keeps it for diagnosis."""
     target = _directory(key)
-    if not target.is_dir():
+    with _entry_lock(target):
+        if not target.is_dir():
+            return None
+        try:
+            open_cached(key, expected=expected)
+        except (FileNotFoundError, ValueError):
+            destination = target.with_name(f".quarantine-{key}-{os.getpid()}-{time.time_ns()}")
+            os.rename(target, destination)
+            return destination
         return None
-    destination = target.with_name(f".quarantine-{key}-{os.getpid()}-{time.time_ns()}")
-    os.rename(target, destination)
-    return destination
 
 
 def source_integrity_record(source_id: str, declared: dict, size_bytes: int) -> dict | None:
@@ -65,6 +88,8 @@ def source_integrity_record(source_id: str, declared: dict, size_bytes: int) -> 
     try:
         value = json.loads(receipt.read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        return None
+    if not isinstance(value, dict):
         return None
     if (
         value.get("source_id") == source_id
@@ -119,10 +144,16 @@ def _sync(path: Path):
 def open_cached(key: str, *, expected: dict | None = None) -> list[dict]:
     directory = _directory(key)
     marker = directory / "commit.json"
-    if marker.is_symlink() or not marker.is_file():
+    if not directory.is_dir():
         raise FileNotFoundError(f"no verified committed chunk for {key}")
+    if marker.is_symlink() or not marker.is_file():
+        raise ValueError("cache commit marker is missing or unsafe")
     descriptor = json.loads(marker.read_text(encoding="utf-8"))
-    if descriptor.get("cache_version") != CACHE_VERSION or descriptor.get("key") != key:
+    if (
+        not isinstance(descriptor, dict)
+        or descriptor.get("cache_version") != CACHE_VERSION
+        or descriptor.get("key") != key
+    ):
         raise ValueError("cache commit identity is invalid")
     if expected is not None and descriptor.get("source") != expected:
         raise ValueError("cache coverage/source descriptor differs from request")
@@ -130,9 +161,13 @@ def open_cached(key: str, *, expected: dict | None = None) -> list[dict]:
     if name not in {"events.parquet", "events.json"}:
         raise ValueError("invalid cache payload name")
     payload = directory / name
-    if payload.is_symlink() or payload.resolve().parent != directory.resolve():
-        raise ValueError("cache payload escapes its directory")
-    if file_hash(payload) != descriptor["payload_sha256"]:
+    if (
+        payload.is_symlink()
+        or payload.resolve().parent != directory.resolve()
+        or not payload.is_file()
+    ):
+        raise ValueError("cache payload is missing or unsafe")
+    if file_hash(payload) != descriptor.get("payload_sha256"):
         raise ValueError("cache payload checksum mismatch")
     if name.endswith("parquet"):
         import pyarrow.parquet as pq
@@ -140,9 +175,9 @@ def open_cached(key: str, *, expected: dict | None = None) -> list[dict]:
         events = pq.read_table(payload).to_pylist()
     else:
         events = json.loads(payload.read_text(encoding="utf-8"))
-    if not isinstance(events, list) or len(events) != descriptor["rows"]:
+    if not isinstance(events, list) or len(events) != descriptor.get("rows"):
         raise ValueError("cache row count is invalid")
-    if config_hash({"events": events}) != descriptor["events_sha256"]:
+    if config_hash({"events": events}) != descriptor.get("events_sha256"):
         raise ValueError("cache normalized event checksum mismatch")
     return events
 
@@ -181,17 +216,15 @@ def write_json_events(key: str, events: list[dict], *, descriptor: dict | None =
         marker = stage / "commit.json"
         marker.write_text(json.dumps(commit, sort_keys=True, allow_nan=False), encoding="utf-8")
         _sync(marker)
-        try:
+        with _entry_lock(target):
+            if target.is_dir():
+                previous = open_cached(key, expected=source)
+                if config_hash({"events": previous}) != commit["events_sha256"]:
+                    raise ValueError("CacheConflict: different content for the same chunk identity")
+                existing = json.loads((target / "commit.json").read_text(encoding="utf-8"))
+                return target / existing["payload"]
             os.rename(stage, target)
-        except OSError:
-            if not target.is_dir():
-                raise
-            previous = open_cached(key, expected=source)
-            if config_hash({"events": previous}) != commit["events_sha256"]:
-                raise ValueError(
-                    "CacheConflict: different content for the same chunk identity"
-                ) from None
-        return target / payload.name
+            return target / payload.name
     finally:
         if stage.exists() and stage.resolve().parent == root and stage.name.startswith(".stage-"):
             shutil.rmtree(stage)

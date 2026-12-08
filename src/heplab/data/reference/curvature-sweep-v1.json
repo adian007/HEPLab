@@ -601,9 +601,9 @@
   },
   "schema": "heplab-curvature-sweep-report-v1",
   "source_sha256": {
-    "src/heplab/physics/cms_field.py": "cee2a5464c3ba14f9636124cb6784686dc42d5db60bbfaa6390e21ff42a6dc18",
+    "src/heplab/physics/cms_field.py": "3b6b69e336b83f647a67aa00da781f338e4367bc38bb609097c86b1b82b3ab8e",
     "src/heplab/physics/constants.py": "3d452a82b7ff94868e87f3bcdfe4567ed5008a3c5cf8edcda1cc950d96d8a42c",
-    "src/heplab/physics/curvature.py": "a2fae8ba5369a4572d584dcdbb0d00202c47f86a09ea4f4d8eeee48e4601103e",
+    "src/heplab/physics/curvature.py": "9a7907caf2f5c6d9a6239ec554d27d9a7a78f11f03c5016cabfe574da08ab995",
     "src/heplab/physics/reference.py": "691b6231b561d83174025e4c6909d225661e725d6c985491876fe366d2ee9f92"
   }
 }

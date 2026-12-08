@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -73,11 +73,11 @@ def validate(value: Mapping[str, Any]) -> None:
         seen.add(module_id)
 
 
-def start(module_id: str) -> "TrainingSession":
+def start(module_id: str) -> TrainingSession:
     return TrainingSession(get(module_id))
 
 
-def resume(path: str | Path) -> "TrainingSession":
+def resume(path: str | Path) -> TrainingSession:
     saved = json.loads(Path(path).read_text(encoding="utf-8"))
     if saved.get("schema") != "heplab-training-progress-v1":
         raise ValueError("unsupported HEPLab training progress schema")

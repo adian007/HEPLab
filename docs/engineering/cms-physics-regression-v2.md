@@ -25,9 +25,9 @@ are event-disjoint. They share the same source file and run period, so this is
 not an independent dataset or an experimental detector validation.
 
 The frozen report is
-[`cms-resonance-data-report-v2.json`](../../src/heplab/data/reference/cms-resonance-data-report-v2.json)
+[`cms-resonance-data-report-v2.json`](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/data/reference/cms-resonance-data-report-v2.json)
 and its selected-pair input is
-[`cms-resonance-selected-pairs-v2.json`](../../src/heplab/data/reference/cms-resonance-selected-pairs-v2.json).
+[`cms-resonance-selected-pairs-v2.json`](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/data/reference/cms-resonance-selected-pairs-v2.json).
 The JSON records source integrity, certification and manifest hashes, selected
 pair hash, split and candidate-selection algorithm IDs, environment versions,
 and deterministic fit-result digest. The fixture is about 3.9 MB.
@@ -39,6 +39,10 @@ the existing 30 MeV gate. No threshold or fixture was adjusted to make that
 gate pass. The J/ψ eta-bin resolution envelopes and held-out Z template-shape
 closure pass their own checks. These results do not calibrate individual muon
 momenta or the detector response.
+
+The [separate-file comparison](portfolio-evidence.md)
+reports an exploratory joint fit on a different file in the Run2016G campaign.
+The comparison has its own selection record and leaves the frozen result above intact.
 
 ## Reproduce
 
@@ -86,4 +90,4 @@ may fail a scientific reference gate.
   validation. The current aggregate result is a failure.
 
 The original target-selected report is preserved at
-[`cms-resonance-data-report-target-dependent-legacy.json`](../../src/heplab/data/reference/cms-resonance-data-report-target-dependent-legacy.json).
+[`cms-resonance-data-report-target-dependent-legacy.json`](https://github.com/adian007/HEPLab/blob/21f7927abaed301bb9862c6a035db498c737c3ff/src/heplab/data/reference/cms-resonance-data-report-target-dependent-legacy.json).

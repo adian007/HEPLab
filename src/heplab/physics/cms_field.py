@@ -73,6 +73,17 @@ def tracker_field(position) -> list[float]:
     return [br * x, br * y, bz]
 
 
+def _rk4_step(values, step, derivative):
+    k1 = derivative(values)
+    k2 = derivative([v + step * 0.5 * k for v, k in zip(values, k1, strict=True)])
+    k3 = derivative([v + step * 0.5 * k for v, k in zip(values, k2, strict=True)])
+    k4 = derivative([v + step * k for v, k in zip(values, k3, strict=True)])
+    return [
+        v + step * (a + 2 * b + 2 * c + d) / 6
+        for v, a, b, c, d in zip(values, k1, k2, k3, k4, strict=True)
+    ]
+
+
 def trace_tracker(state: TrackState, path_length_m: float, step_m: float) -> dict:
     """Vacuum RK4 reference; stop at the field validity edge within 0.1 micrometre."""
     tracker_field(list(state.position))
@@ -111,11 +122,7 @@ def trace_tracker(state: TrackState, path_length_m: float, step_m: float) -> dic
         h = min(step_m, remaining, 0.05 * p / (CURVATURE_GEV_T_METRES * 4))
         while True:
             try:
-                k1 = derivative(y)
-                k2 = derivative([v + h * 0.5 * k for v, k in zip(y, k1, strict=True)])
-                k3 = derivative([v + h * 0.5 * k for v, k in zip(y, k2, strict=True)])
-                k4 = derivative([v + h * k for v, k in zip(y, k3, strict=True)])
-                next_y = [y[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6 for i in range(6)]
+                next_y = _rk4_step(y, h, derivative)
                 tracker_field(next_y[:3])
                 break
             except ValueError:

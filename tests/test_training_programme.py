@@ -6,7 +6,6 @@ from pathlib import Path
 import heplab
 from heplab.training import catalogue, get, modules, resume, start
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -36,9 +35,7 @@ def test_training_progress_requires_matching_evidence_and_resumes(tmp_path):
         "verify-environment",
         {"kind": "cli_output", "command": "heplab --version"},
     )["passed"]
-    assert session.complete(
-        "create-project", {"kind": "project_state", "opened": True}
-    )["passed"]
+    assert session.complete("create-project", {"kind": "project_state", "opened": True})["passed"]
 
     saved = session.save(tmp_path / "progress.json")
     reopened = resume(saved)

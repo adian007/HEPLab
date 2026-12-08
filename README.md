@@ -1,155 +1,73 @@
 # HEPLab
 
-**Start with the [engineering handbook](docs/engineering/README.md):** the target
-architecture, physics algorithms, contracts, traceable requirements, verification
-strategy and remaining implementation work.
+HEPLab is an educational charged-particle transport and dimuon-analysis
+workbench. It implements a numerical reference in Python, a Rust backend, and
+a reproducible analysis of public CMS event data.
 
-**An educational high-energy physics simulator and analysis workbench for [CERN Open Data](https://opendata.cern.ch).**
+## Offline dimuon quickstart
 
-> Status: **early implementation** · v0.1.0.dev0 · Apache-2.0 · [Project sketch](docs/PROJECT.md) · [Architecture](docs/ARCHITECTURE.md) · [ADRs](docs/adr/README.md)
-
-HEPLab has specific checked submodels; the complete simulator is not globally
-validated. The analytic pair is a declared teaching fixture, PYTHIA8/DELPHES is a
-separate fast-simulation chain, CMS software-reference comparisons are not measured
-calibration, and recorded CMS data regressions have their own gates and limitations.
-
-```mermaid
-flowchart TD
-    ROOT["HEPLab monorepo"]
-
-    subgraph SRC["src/heplab — Python 3.12 core"]
-        direction TB
-        SCHEMA["schema/ — event model v1<br/>(ADR-0003)"]
-        IO["io/ — fetch · cache · provenance"]
-        READERS["readers/ — nanoaod · aod · delphes"]
-        PROC["processors/ — coffea + numba"]
-        ANALYSES["analyses/ — dimuon A1 · …"]
-        STATS["stats/ — SciPy · iminuit"]
-        SIM["sim/ — PYTHIA8 · DELPHES glue"]
-        SERVER["server/ — FastAPI API"]
-        CLI["cli.py"]
-    end
-
-    K["kernels/ — Rust · PyO3 · maturin (parity backend, ADR-0010)"]
-    M["manifests/ — dataset catalog · YAML"]
-    T["tests/ — pytest · numeric oracles · Rust parity"]
-    DEP["deploy/ — Dockerfile · heplab-base"]
-    CI[".github/workflows/ — CI · YAML"]
-    NB["notebooks/ — Jupyter gallery"]
-    DOC["docs/ — Markdown · mermaid · 10 ADRs"]
-
-    ROOT --> SRC
-    ROOT --> K & M & T & DEP & CI & NB & DOC
-
-    classDef python fill:#3776ab,stroke:#1d4f7c,color:#fff;
-    classDef rust fill:#dea584,stroke:#b3551d,color:#3b2107;
-    classDef yaml fill:#6b8e23,stroke:#4f6a19,color:#fff;
-    classDef docker fill:#1d63ed,stroke:#0f3d99,color:#fff;
-    classDef md fill:#8a8f98,stroke:#5c6066,color:#fff;
-
-    class SCHEMA,IO,CLI python
-    class READERS,ANALYSES,STATS,SIM,SERVER python
-    class PROC pythonStub
-    class K rust
-    class M,CI yaml
-    class DEP docker
-    class DOC md
-```
-
-See [docs/SKELETON.md](docs/SKELETON.md) for implementation status and planned components.
-
-## Quickstart
+Use `uv` 0.12.1 and Python 3.12 from the repository root. The initial sync
+downloads missing dependencies. The analysis uses a committed synthetic sample.
 
 ```bash
-# install core, then the optional scientific stack for ROOT input and fitting
-pip install -e .
-pip install -e '.[analysis]'
-
-heplab version              # → heplab 0.1.0.dev0
-heplab catalog list         # browse manifests/datasets/
-heplab run dimuon --input events.json --output artifacts/dimuon.json
-heplab plot artifacts/dimuon.json
-
-pytest
+uv sync --locked --python 3.12 --extra analysis
+uv run --offline --no-sync heplab run dimuon --simulation --input examples/dimuon/synthetic-events.json --output artifacts/quickstart-dimuon.json
+uv run --offline --no-sync heplab reproduce artifacts/quickstart-dimuon.json
+uv run --offline --no-sync heplab plot artifacts/quickstart-dimuon.json
 ```
 
-`heplab run dimuon --input` accepts a JSON list of schema-v1 events (or
-`{"events": [...]}`) and a NanoAOD ROOT file. Results include cutflows,
-histogram bins, selected pair masses, and provenance. `heplab plot` writes a
-PNG; `heplab fit` uses the optional iminuit CPU backend. Cached events use
-Parquet when pyarrow is installed, under `~/.cache/heplab` by default (override
-with `HEPLAB_CACHE_DIR`).
+Expect three events, one selected pair near **91.2 GeV**, a JSON cutflow and
+histogram with provenance, and a PNG plot. The replay checks the result digest.
+Use a fresh output path when you rerun the analysis.
 
-The repository catalog now contains verified metadata for `Run2016G_DoubleMuon`
-([record 30522](https://opendata.cern.ch/record/30522)). A 100-event sample was
-read over HTTPS. The current pipeline applies pinned certification, separates
-exact source ranges in cache v2, preserves signed weights and writes immutable
-artifacts. The canonical manifest and compatibility alias ship in the wheel.
-The checked Rust numerical core and PyO3 binding compile in Linux/WSL and match
-the reference on 507 cases each. See the [implementation report](docs/engineering/implementation.md)
-and [native engine guide](kernels/README.md). The supported PYTHIA8/DELPHES chain
-runs in Linux/WSL but is not full CMS transport or experimental calibration. The
-current low-mass CMS reference regression uses mass-independent candidate selection;
-its frozen aggregate gate fails at Υ(2S), and its held-out events come from one file.
+## Results and limits
 
-Documentation checks: `python tools/check_handbook.py`.
-Numerical reference checks: `python -m pytest tests/test_physics_reference.py -q`.
-With `pip install -e '.[docs]'`, build the handbook using `mkdocs build --strict`
-or read the linked Markdown directly.
+| Result | Measured outcome | Scope |
+| --- | --- | --- |
+| RK4 transport | Convergence order **3.99985** over six step sizes. Maximum matched-path RK4–DOP853 endpoint discrepancy **3.29 × 10⁻¹² m** over 18 OAE cases. | Exact uniform-field orbit for the convergence test and the same pinned CMS field function for both integrators. |
+| Frozen CMS reference regression | **Υ(2S) fails** with a −49.30 MeV residual against a 30 MeV tolerance. | Event-disjoint split within one source file. |
+| Separate-file CMS study | 200,000 entries with zero shared selected event IDs. The joint fit’s Υ(3S) residual was **−30.36 MeV** against a 30 MeV diagnostic tolerance. | Same Run2016G campaign. Exploratory fits and statistical uncertainties. |
+| Composite trajectory timing | **0.283 ms** Rust/PyO3 and **1.178 ms** Python median on a fixed Windows CPU fixture. | One operation, 50 warm-ups and 500 timed calls per route. |
 
-## The language stack in one line
+![Log-log RK4 convergence plot against an exact uniform-field orbit](docs/assets/rk4-convergence.png)
 
-Python 3.12 shell (API/CLI/processors/stats) · **Rust** kernels via PyO3 as parity-tested reference backends (no general speedup is claimed) · **C++** simulators (PYTHIA8/DELPHES) in containers · YAML manifests/configs · Docker images. Details and governance rules: [ADR-0010](docs/adr/0010-polyglot-compute-strategy.md).
+The workbench implements the helix and field transport, candidate selection,
+histograms, provenance, and fit models. CMS supplies the recorded data and
+field parameterization. PYTHIA8 and DELPHES supply the separate fast-simulation
+chain, and SciPy and iminuit supply numerical solvers. Experimental detector
+calibration and cross-section inference remain open.
 
-## Roadmap
+[Methods, commands, evidence files, and CV wording](docs/engineering/portfolio-evidence.md) · [Frozen CMS regression](docs/engineering/cms-physics-regression-v2.md)
 
-P0 Foundations (this skeleton) → P1 Data Foundation → P2 First Analyses → P3 Simulation Chain → P4 Dashboard & DX → P5 Release. Exit criteria: [docs/PROJECT.md §7](docs/PROJECT.md).
+## How it fits together
+
+```mermaid
+flowchart LR
+    ROOT["NanoAOD or DELPHES ROOT"] --> Reader["Uproot and Awkward readers"]
+    Reader --> Events["Schema-v1 events"]
+    Fixture["Offline JSON fixture"] --> Events
+    Events --> Cuts["Muon cuts and pair ranking"]
+    Cuts --> Result["Cutflow, mass histogram, provenance"]
+    Result --> CLI["CLI and notebooks"]
+    Physics["Python or Rust trajectory backend"] --> Desktop["Qt Workbench and local worker"]
+```
+
+- [Engineering handbook and contracts](docs/engineering/README.md)
+- [Notebook execution and masterclass replay](notebooks/README.md)
+- [Windows Workbench build and smoke test](docs/engineering/windows-workbench-package.md)
+- [Independent public guide and ASP.NET Core site](web/README.md)
+- [Fast-simulation runtime](docs/engineering/sim-runtime.md)
+- [CERN Open Data record 30522](https://opendata.cern.ch/record/30522)
+
+The documentation job runs the notebook, numerical, and strict handbook checks.
+Run the Python suite from the repository root.
+
+```bash
+uv sync --locked --python 3.12 --extra analysis --extra serve --extra dev
+uv run --offline --no-sync python -m pytest
+```
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE). CERN Open Data is consumed per-record terms (predominantly CC0/public domain), always cited via DOI.
-
-## Which HEPLab app should I open?
-
-**HEPLab Workbench** is a native C++20/Qt 6 desktop rebuild currently in
-progress. The previous Tauri/WebView implementation is deliberately not present
-in this checkout and must not be treated as restored or supported.
-
-| If you want to… | Open / run | What it is |
-| --- | --- | --- |
-| Run the verified native physics shell | `HEPLabWorkbench.exe` | Native Qt desktop app under `desktop/`, backed by a local Python worker. |
-| Read the project guide and evidence | `dotnet run --project web/HEPLab.Web` | The ASP.NET Core website. |
-| Build the engineering handbook | `mkdocs build --strict` | The handbook is authored under `docs/engineering`; `site/` is generated output. |
-
-Desktop status, verified capabilities and release blockers are recorded in
-[the rebuild audit](docs/engineering/desktop-rebuild-audit.md).
-
-The Windows x64 desktop workflow stages an unsigned portable Workbench and a
-separate smoke-test kit. Extract the Workbench archive and open
-`HEPLabWorkbench.exe` from the extracted folder. The analytic simulator uses
-the bundled Python runtime. See [Windows packaging and acceptance](docs/engineering/windows-workbench-package.md).
-
-## Simulator workspace
-
-The Workbench starts in **Simulation**. Choose an experiment or configure a run,
-then use **Inspect an event** for XY/XZ/3D views and **Validation** for reference
-evidence. Open **CMS data** for recorded datasets and **Z-boson lab** for the
-offline lesson.
-
-See the [runtime installation and native acceptance guide](docs/engineering/sim-runtime.md),
-[material model domains](docs/engineering/material-response.md), and
-[GUI interaction design and source review](docs/engineering/gui-design.md).
-Event displays export as vendor-neutral OpenUSD stages
-(`heplab export-usd`, viewable in usdview/Blender on any GPU and RTX-renderable
-in Omniverse on NVIDIA machines) — see [USD event display export](docs/engineering/usd-export.md).
-
-## Open-source website and application architecture
-
-The public project guide is an ASP.NET Core Razor Pages app targeting .NET 10. Run it locally with `dotnet run --project web/HEPLab.Web`; the Workbench is a separate local application available as the native Qt desktop app.
-The reference and Rust bench are educational; the native collision backend is a
-pinned generator/card workflow, not a validated cross-section or CMS detector model.
-
-The latest [geometry and calibration increment](docs/engineering/geometry-calibration.md)
-adds sourced original-CMS pixel surfaces, ideal-solenoid trajectories and crossing
-inspection, a held-out-tested PDG silicon loss fit, and an optional coarse DELPHES
-muon-response transfer model. Experimental CMS calibration remains pending.
+Apache-2.0 for HEPLab. CERN Open Data inputs retain their per-record terms.
+See [LICENSE](LICENSE) and the [dataset manifest](manifests/datasets/run2016g_doublemuon.yaml).

@@ -102,7 +102,7 @@ def curvature_sweep(
             sagitta = signed_sagitta_m(
                 list(state.position), midpoint, list(result["state"]["position"])
             )
-            ideal = propagate_uniform_bz(state, path_length_m, 3.8)
+            ideal = propagate_uniform_bz(state, result["actual_path_m"], 3.8)
             tracker_rows.append(
                 {
                     "momentum_gev_c": momentum,

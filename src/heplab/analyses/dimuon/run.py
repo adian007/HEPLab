@@ -8,6 +8,7 @@ from itertools import combinations
 
 from ...io.provenance import config_hash
 from ...physics import WeightedHistogram, invariant_mass
+from ...physics.kinematics import select_candidate_index
 
 
 def _finite_number(value, name):
@@ -91,19 +92,25 @@ def _settings(config):
         edges = (low, *edges[1:-1], high)
     else:
         edges = tuple(low + (high - low) * i / bins for i in range(bins + 1))
-    policy = config.get("candidate_policy", "all_pairs")
+    mode = config.get("validation", {}).get("mode", "exploratory")
+    if mode not in {"exploratory", "educational", "measurement"}:
+        raise ValueError("unknown validation mode")
+    default_policy = "highest_sum_pt" if mode == "measurement" else "all_pairs"
+    policy = config.get("candidate_policy", default_policy)
     if policy not in {"all_pairs", "highest_sum_pt", "closest_to_reference_mass"}:
         raise ValueError("unsupported candidate policy")
+    if mode == "measurement":
+        if policy != "highest_sum_pt" or not opposite or "reference_mass" in pairs:
+            raise ValueError(
+                "measurement requires mass-independent highest_sum_pt opposite-charge selection"
+            )
+        if not config.get("trigger", {}).get("paths"):
+            raise ValueError("measurement requires an explicit trigger policy")
     if (
         policy == "closest_to_reference_mass"
         and _finite_number(pairs.get("reference_mass"), "reference mass") <= 0
     ):
         raise ValueError("candidate reference mass must be explicit and positive")
-    mode = config.get("validation", {}).get("mode", "exploratory")
-    if mode not in {"exploratory", "educational", "measurement"}:
-        raise ValueError("unknown validation mode")
-    if mode == "measurement" and not config.get("trigger", {}).get("paths"):
-        raise ValueError("measurement requires an explicit trigger policy")
     return pt, eta, iso, minimum, window, opposite, edges, policy, mode
 
 
@@ -215,25 +222,32 @@ def process(events, config: dict) -> dict:
         for a, b in combinations(selected, 2):
             if opposite and (a.get("charge") not in (-1, 1) or b.get("charge") != -a["charge"]):
                 continue
-            candidates.append((invariant_mass(a, b), a["pt"] + b["pt"]))
+            candidates.append((a, b))
         if not candidates:
             continue
         passed("opposite_charge_pair")
-        candidates = [(mass, sumpt) for mass, sumpt in candidates if window[0] <= mass < window[1]]
-        if not candidates:
-            continue
         if policy == "highest_sum_pt":
-            candidates = [min(candidates, key=lambda x: (-x[1], x[0]))]
-        elif policy == "closest_to_reference_mass":
+            # Selection preserves original muon order, so ties follow object indices.
+            index = select_candidate_index((a["pt"], b["pt"]) for a, b in candidates)
+            assert index is not None
+            candidates = [candidates[index]]
+        accepted = [
+            (mass, a["pt"] + b["pt"])
+            for a, b in candidates
+            if window[0] <= (mass := invariant_mass(a, b)) < window[1]
+        ]
+        if not accepted:
+            continue
+        if policy == "closest_to_reference_mass":
             reference_mass = config["selection"]["pairs"]["reference_mass"]
-            candidates = [min(candidates, key=lambda x: (abs(x[0] - reference_mass), x[0], -x[1]))]
+            accepted = [min(accepted, key=lambda x: (abs(x[0] - reference_mass), x[0], -x[1]))]
         passed("mass_window")
-        if len(candidates) > 1:
+        if len(accepted) > 1:
             multi_candidate_events += 1
-        if len(masses) + len(candidates) > candidate_limit:
+        if len(masses) + len(accepted) > candidate_limit:
             raise ValueError("candidate output budget exceeded")
         event_bins: dict[int, float] = {}
-        for mass, _ in candidates:
+        for mass, _ in accepted:
             hist.fill(mass, weight)
             masses.append(mass)
             weights.append(weight)
@@ -242,6 +256,9 @@ def process(events, config: dict) -> dict:
         for index, contribution in event_bins.items():
             event_bin_variance[index] += contribution * contribution
     snapshot = hist.snapshot()
+    semantics: dict[str, str | list[str]] = {"muon_iso": sorted(definition_ids), "units": "GeV"}
+    if policy == "highest_sum_pt":
+        semantics["pair_ranking"] = "scalar_pt_before_mass_window_v1"
     return {
         "analysis": "dimuon",
         "analysis_config_sha256": config_hash(config),
@@ -251,7 +268,7 @@ def process(events, config: dict) -> dict:
             "limitations": ["calibration and held-out physics acceptance required"],
         },
         "data_kind": next(iter(kinds)) if len(kinds) == 1 else ("mixed" if kinds else "none"),
-        "semantics": {"muon_iso": sorted(definition_ids), "units": "GeV"},
+        "semantics": semantics,
         "events_processed": cutflow["all"],
         "cutflow": cutflow,
         "cutflow_weighted": weighted,

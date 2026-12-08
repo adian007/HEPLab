@@ -1,24 +1,23 @@
-# Golden files
+# Offline ROOT reader fixtures
 
-> Status: the native ROOT golden files listed below are planned and are not
-> present. Independent numeric fixtures currently live in the physics reference
-> tests. See [verification](../../docs/engineering/14-verification.md).
+Each fixture projects 12 entries into a small ROOT TTree with original branch
+names and values. The oracle records SHA-256 checksums, event IDs, weights,
+muon fields, and an expected dimuon cutflow and mass list. It uses a separate
+scalar mass formula directly on the native leaves.
 
-```mermaid
-flowchart LR
-    S[Independent small native fixture] --> R[Reader under test]
-    R --> V[Semantic event assertions]
-    V --> O[Independent expected observables]
-    O --> G[Offline regression gate]
-```
+| File | Input and scope | Selected pairs |
+| --- | --- | ---: |
+| nanoaod_sample.root | CERN record 30522, entries 0–11 of the first file. Projection from the local 100k-row excerpt, SHA-256 03581363d6f0d9ba4f6f74e784ad96906531ccd07f0fdf45bc3ad1bbb0c50a1c. | 2 |
+| delphes_sample.root | PYTHIA8 8.312 → DELPHES 3.5.1 CMS card, 13 TeV dimuons, seed 42, entries 0–11. Source ROOT SHA-256 60855e4290c420f9ffad051b5563596923e7827d0373c765947acb3268069b80. | 3 |
 
-Tiny committed event samples that lock reader mappings (ADR-0003) and kernel
-correctness (the ADR-0010 "oracle rule") without network access:
+The DELPHES projection uses Uproot-written dotted branches. Its coverage is the
+physical leaves, and the original ROOT container is outside this fixture’s
+coverage. Negative weight handling has a separate synthetic regression.
 
-- `nanoaod_sample.root` — a few hundred events of Run 2 NanoAOD (Phase 1)
-- `delphes_sample.root` — a small DELPHES output (Phase 3)
-- expected schema-v1 parquet/JSON for each (the oracle)
+Run the regression with uv run --offline --no-sync python -m pytest
+tests/test_native_reader_goldens.py. Regenerate the projections with
+python tools/build_reader_goldens.py <nanoaod.root> <delphes.root>.
+ROOT container bytes may differ when regenerated. The oracle records each
+published fixture hash, and comparisons of physical values use tolerances.
 
-Size budget: keep the directory under ~10 MB total; CI must stay fast and
-offline. Everything in here is committed intentionally — the .gitignore
-exception (`!tests/golden/*.root`) exists for exactly these files.
+[CMS Open Data record 30522, CC0](https://opendata.cern.ch/record/30522)
