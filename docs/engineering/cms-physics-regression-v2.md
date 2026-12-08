@@ -31,9 +31,10 @@ and its selected-pair input is
 The JSON records source integrity, certification and manifest hashes, selected
 pair hash, split and candidate-selection algorithm IDs, environment versions,
 and deterministic fit-result digest. The fixture is about 3.9 MB.
-CI verifies the frozen report and candidate byte hashes. On each platform
-it refits the frozen candidates, compares peak means and widths within
-0.1 MeV, and requires the original reference thresholds and decisions.
+CI verifies the frozen report and candidate byte hashes. Archival replay
+refits the candidates from the archived optimizer basin and checks masses
+and widths within 0.1 MeV. It reports the default-start Υ(2S) fit separately.
+The original tolerance and archived gate decision are verified independently.
 
 The predeclared checks give an overall `failed_reference_regression` result.
 J/ψ, Υ(1S) and Υ(3S) held-out reference-mass gates pass; the Υ(2S) held-out
@@ -42,6 +43,12 @@ the existing 30 MeV gate. No threshold or fixture was adjusted to make that
 gate pass. The J/ψ eta-bin resolution envelopes and held-out Z template-shape
 closure pass their own checks. These results do not calibrate individual muon
 momenta or the detector response.
+
+The single-start fit is sensitive to initialization and numerical environment.
+One Apple Silicon CI replay with the default start converged to a different
+Υ(2S) solution at 10.04031 GeV, within 30 MeV of the reference. The archived
+solution remains the frozen result. This discrepancy motivates profiling or
+multi-start optimization before drawing conclusions from this peak.
 
 The [separate-file comparison](portfolio-evidence.md)
 reports an exploratory joint fit on a different file in the Run2016G campaign.

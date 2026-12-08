@@ -38,8 +38,13 @@ def _normal_pdf(values: np.ndarray, mean: float, sigma: float) -> np.ndarray:
     return np.exp(-0.5 * z * z) / (sigma * math.sqrt(2 * math.pi))
 
 
-def fit_peak(values: Iterable[float], window: tuple[float, float]) -> dict:
-    """Unbinned Gaussian plus exponential-background fit in a fixed window."""
+def fit_peak(
+    values: Iterable[float],
+    window: tuple[float, float],
+    *,
+    initial: tuple[float, float, float, float] | None = None,
+) -> dict:
+    """Fit one peak, optionally starting at (mean, width, fraction, slope)."""
     data = np.asarray(tuple(values), dtype=float)
     low, high = window
     data = data[np.isfinite(data) & (data >= low) & (data <= high)]
@@ -49,6 +54,12 @@ def fit_peak(values: Iterable[float], window: tuple[float, float]) -> dict:
     span = high - low
     center = float(np.median(data))
     sigma0 = float(np.clip(np.std(data) / 3, span / 100, span / 8))
+    start = [center, math.log(sigma0), 2.0, 0.0]
+    if initial is not None:
+        mean, width, fraction, slope = initial
+        if not all(math.isfinite(value) for value in initial) or width <= 0 or not 0 < fraction < 1:
+            raise ValueError("invalid initial peak parameters")
+        start = [mean, math.log(width), math.log(fraction / (1 - fraction)), slope]
 
     def nll(parameters: np.ndarray) -> float:
         mean, log_sigma, signal_logit, slope = parameters
@@ -70,7 +81,7 @@ def fit_peak(values: Iterable[float], window: tuple[float, float]) -> dict:
 
     result = minimize(
         nll,
-        [center, math.log(sigma0), 2.0, 0.0],
+        start,
         method="L-BFGS-B",
         bounds=[
             (low + span * 0.15, high - span * 0.15),

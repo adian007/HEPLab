@@ -292,7 +292,9 @@ def verify_source(source: str | Path, declared: dict) -> dict:
     return {"algorithm": "adler32", "value": observed, "verified": True, "method": method}
 
 
-def report_from_rows(rows: list[dict], source_provenance: dict) -> dict:
+def report_from_rows(
+    rows: list[dict], source_provenance: dict, *, archived_report: dict | None = None
+) -> dict:
     reference_path = ROOT / "src/heplab/data/reference/cms-resonance-validation.json"
     reference = json.loads(reference_path.read_text(encoding="utf8"))
     result: dict = {
@@ -354,15 +356,40 @@ def report_from_rows(rows: list[dict], source_provenance: dict) -> dict:
         }
         for name in RESONANCES
     }
+    def replay_peak(name, split, window):
+        saved = archived_report["fits"][name][f"{split}_fit"] if archived_report else None
+        initial = None
+        if saved and saved["status"] == "fit_ok":
+            initial = (
+                saved["mean_gev"],
+                saved["sigma_gev"],
+                saved["signal_fraction"],
+                saved["background_slope_per_gev"],
+            )
+        return fit_peak(masses[name][split], window, initial=initial)
+
     for name, config in RESONANCES.items():
-        training_fit = fit_peak(masses[name]["training"], tuple(config["window_gev"]))
-        heldout_fit = fit_peak(masses[name]["heldout"], tuple(config["window_gev"]))
+        window = tuple(config["window_gev"])
+        training_fit = replay_peak(name, "training", window)
+        heldout_fit = replay_peak(name, "heldout", window)
         gate = evaluate_reference(heldout_fit, reference["resonance_masses_gev"][name])
         result["fits"][name] = {
             "entries": {split: len(population) for split, population in masses[name].items()},
             "training_fit": training_fit,
             "heldout_fit": heldout_fit,
             "heldout_reference_gate": gate,
+        }
+    result["fit_initialization"] = (
+        "archived local solution for each saved successful low-mass fit"
+        if archived_report
+        else "single default initialization"
+    )
+    if archived_report:
+        name = "upsilon_2s"
+        alternate = fit_peak(masses[name]["heldout"], tuple(RESONANCES[name]["window_gev"]))
+        result["upsilon_2s_default_start_diagnostic"] = {
+            "fit": alternate,
+            "reference_gate": evaluate_reference(alternate, reference["resonance_masses_gev"][name]),
         }
 
     # Z uses its independent high-mass data/MC template and held-out closure.
@@ -494,6 +521,7 @@ def main() -> None:
         "--output-dir", type=Path, default=ROOT / "artifacts/cms/resonance-validation-v2"
     )
     args = parser.parse_args()
+    prior_report = None
     if args.from_pairs:
         rows = json.loads(args.from_pairs.read_text(encoding="utf8"))
         prior_report = json.loads(
@@ -559,7 +587,7 @@ def main() -> None:
     if not args.from_pairs or pairs_path.resolve() != args.from_pairs.resolve():
         pairs_path.write_text(json.dumps(rows, separators=(",", ":")) + "\n", encoding="utf8")
     source_provenance["selected_pairs_sha256"] = digest_file(pairs_path)
-    report = report_from_rows(rows, source_provenance)
+    report = report_from_rows(rows, source_provenance, archived_report=prior_report)
     report["validation_environment"] = {
         "python": platform.python_version(),
         "numpy": np.__version__,

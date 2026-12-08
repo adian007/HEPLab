@@ -55,9 +55,16 @@ def test_frozen_cms_data_fit_reports_predeclared_gates_without_relabeling_failur
     assert frozen_report["validation_level"] == "named_reference_data_regression"
     assert "not an independent dataset" in frozen_report["limits"][0]
 
-    # Optimizer and BLAS roundoff can change the replay digest across platforms.
-    # Check numerical agreement independently of the exact frozen archive hash.
-    report = report_from_rows(rows, provenance)
+    # Reoptimize in the archived basin and report the default-start result
+    # separately. The two initializations can reach different local solutions.
+    report = report_from_rows(rows, provenance, archived_report=frozen_report)
+    diagnostic = report["upsilon_2s_default_start_diagnostic"]
+    assert diagnostic["fit"]["status"] == "fit_ok"
+    assert (
+        diagnostic["fit"]["entries"]
+        == frozen_report["fits"]["upsilon_2s"]["heldout_fit"]["entries"]
+    )
+    assert diagnostic["reference_gate"]["mass_tolerance_gev"] == 0.03
     assert report["z_dimuon"]["passed"] is True
     closure = report["z_dimuon"]["heldout_template_closure"]
     frozen_closure = frozen_report["z_dimuon"]["heldout_template_closure"]

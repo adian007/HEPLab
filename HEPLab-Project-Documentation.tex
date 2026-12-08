@@ -501,6 +501,11 @@ The frozen result uses an event-disjoint split within one file. Its
 \(\Upsilon(2S)\) held-out mean is \(9.974000\,\mathrm{GeV}\). The
 \(-49.30\,\mathrm{MeV}\) residual exceeds the original tolerance of
 \(30\,\mathrm{MeV}\). The original report, selected pairs, and threshold are preserved.
+On Apple Silicon, the single default initialization reached a different
+local solution at \(10.04031\,\mathrm{GeV}\), inside the same tolerance.
+Archival replay reoptimizes from the saved basin and reports the
+default-start fit separately. This sensitivity limits the interpretation
+of the single-peak likelihood.
 
 The exploratory check uses a different certified Run2016G file in CERN Open
 Data record 30522. The declared range was \([100000,300000)\). The source
