@@ -35,7 +35,11 @@ def test_frozen_cms_data_fit_reports_predeclared_gates_without_relabeling_failur
     pairs_path = REFERENCE / "cms-resonance-selected-pairs-v2.json"
     report_path = REFERENCE / "cms-resonance-data-report-v2.json"
     rows = json.loads(pairs_path.read_text(encoding="utf-8"))
-    frozen_report = json.loads(report_path.read_text(encoding="utf-8"))
+    frozen_bytes = report_path.read_bytes()
+    assert hashlib.sha256(frozen_bytes).hexdigest() == (
+        "9e237bafd6053902cc5270ddd0c2c16e6bed0af3e616f99bf20627941300f929"
+    )
+    frozen_report = json.loads(frozen_bytes)
     provenance = frozen_report["source"]
     assert (
         hashlib.sha256(pairs_path.read_bytes()).hexdigest() == provenance["selected_pairs_sha256"]
@@ -51,22 +55,40 @@ def test_frozen_cms_data_fit_reports_predeclared_gates_without_relabeling_failur
     assert frozen_report["validation_level"] == "named_reference_data_regression"
     assert "not an independent dataset" in frozen_report["limits"][0]
 
-    # Refit from the frozen candidate sample: CI does not rely on stored fit results.
+    # Optimizer and BLAS roundoff can change the replay digest across platforms.
+    # Check numerical agreement independently of the exact frozen archive hash.
     report = report_from_rows(rows, provenance)
-    assert report["deterministic_result_sha256"] == frozen_report["deterministic_result_sha256"]
     assert report["z_dimuon"]["passed"] is True
-    assert report["z_dimuon"]["heldout_template_closure"]["pvalue"] >= 0.01
+    closure = report["z_dimuon"]["heldout_template_closure"]
+    frozen_closure = frozen_report["z_dimuon"]["heldout_template_closure"]
+    assert closure["pvalue"] == pytest.approx(frozen_closure["pvalue"], abs=0.005)
+    assert closure["pvalue"] >= 0.01
     for name in ("jpsi", "upsilon_1s", "upsilon_2s", "upsilon_3s"):
-        assert report["fits"][name]["heldout_fit"]["entries"] >= 40
-        assert "heldout_reference_gate" in report["fits"][name]
+        actual, frozen = report["fits"][name], frozen_report["fits"][name]
+        assert actual["entries"] == frozen["entries"]
+        for split in ("training_fit", "heldout_fit"):
+            fit, frozen_fit = actual[split], frozen[split]
+            assert fit["status"] == frozen_fit["status"] == "fit_ok"
+            assert fit["entries"] == frozen_fit["entries"] >= 40
+            for parameter in ("mean_gev", "sigma_gev"):
+                assert fit[parameter] == pytest.approx(frozen_fit[parameter], abs=0.0001)
+        gate, expected = actual["heldout_reference_gate"], frozen["heldout_reference_gate"]
+        assert gate["mass_tolerance_gev"] == expected["mass_tolerance_gev"]
+        assert gate["passed"] is expected["passed"]
     # The frozen Υ(2S) held-out mass misses the declared 30 MeV tolerance.
     # Preserve the failed result; do not relax the gate to turn this into a pass.
-    assert report["fits"]["upsilon_2s"]["heldout_reference_gate"]["passed"] is False
+    upsilon_2s = report["fits"]["upsilon_2s"]["heldout_reference_gate"]
+    assert upsilon_2s["mass_tolerance_gev"] == 0.03
+    assert upsilon_2s["mass_residual_gev"] == pytest.approx(-0.04929964469119419, abs=0.0001)
+    assert upsilon_2s["passed"] is False
     assert report["passed"] is False
 
     resolution = report["jpsi_resolution_by_abs_eta"]
     assert len(resolution) == 3
     assert all(row["passed"] for row in resolution)
+    for actual, frozen in zip(resolution, frozen_report["jpsi_resolution_by_abs_eta"], strict=True):
+        assert actual["fit"]["entries"] == frozen["fit"]["entries"]
+        assert actual["sigma_over_mass"] == pytest.approx(frozen["sigma_over_mass"], abs=0.0001)
     widths = [row["fit"]["sigma_gev"] for row in resolution]
     assert all(math.isfinite(width) and width > 0 for width in widths)
 

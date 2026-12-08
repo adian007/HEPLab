@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -30,7 +31,7 @@ def _process_options() -> dict:
     # never inherit the desktop worker's JSON request pipe and consume requests
     # intended for the IPC loop while a generation job runs in another thread.
     options = {"stdin": subprocess.DEVNULL}
-    if os.name == "nt":
+    if sys.platform == "win32":
         options["creationflags"] = subprocess.CREATE_NO_WINDOW
     return options
 

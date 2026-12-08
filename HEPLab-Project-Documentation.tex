@@ -12,8 +12,11 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{listings}
+\usepackage{xurl}
 \usepackage{hyperref}
 \usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{graphicx}
 
 \hypersetup{
   colorlinks=true,
@@ -47,21 +50,37 @@
 \cfoot{\thepage}
 \setlength{\headheight}{14pt}
 
-\title{\textbf{HEPLab}\\[4pt]\large Project Documentation}
-\author{Project overview, architecture, scientific scope, and current status}
-\date{23 November 2026}
+\title{\textbf{HEPLab}\\[4pt]\large Charged-particle transport and dimuon analysis}
+\author{HEPLab Project}
+\date{December 2026}
 
 \begin{document}
 \maketitle
 
-\begin{quote}
-\textbf{Status and scope.} This document summarizes the HEPLab repository as
-reviewed on 23 November 2026. It is a guide to the project and its current
-evidence, not a claim that every planned component is complete or that the
-whole application is a validated detector simulation. For detailed algorithms
-and release gates, use the engineering handbook cited at the end.
-\end{quote}
+\begin{abstract}
+HEPLab combines charged-particle transport, a CMS Open Data dimuon pipeline,
+and an offline analysis workbench. In an exact uniform-field orbit test, RK4
+exhibited convergence order 3.99985 across six step lengths. Across 18 trajectories
+sharing a pinned CMS field model, the largest endpoint difference between RK4
+and DOP853 was \(3.29\times10^{-12}\,\mathrm{m}\). A separate 200,000-entry CMS
+file slice had zero selected event IDs in common with the frozen reference
+fixture. Its exploratory joint fit missed the \(30\,\mathrm{MeV}\) diagnostic
+tolerance for \(\Upsilon(3S)\) by \(0.36\,\mathrm{MeV}\).
+The original \(\Upsilon(2S)\) gate remains failed at \(-49.30\,\mathrm{MeV}\)
+against its original \(30\,\mathrm{MeV}\) tolerance.
+\end{abstract}
 
+\begin{center}
+  \includegraphics[width=0.96\linewidth]{docs/assets/paper-simulated-dimuon.png}
+\end{center}
+\smallskip
+\noindent\small\textbf{Cover image.} Two reconstructed muons from a
+PYTHIA8--DELPHES event. Colored paths are HEPLab ideal-solenoid extrapolations
+from an assumed interaction point. Gray lines mark display geometry. See
+Section~\ref{sec:measured-evidence} for the source and reproduction command.
+\normalsize
+
+\clearpage
 \tableofcontents
 \clearpage
 
@@ -425,6 +444,109 @@ reference gate still fails at the $\Upsilon(2S)$ peak, and its training and
 held-out events come from the same source file. The data result is therefore
 exploratory and must not be described as independent experimental calibration.
 
+\section{Numerical and statistical results}
+\label{sec:measured-evidence}
+
+\subsection{Transport and event display}
+
+For transverse motion in a uniform axial field, the Lorentz force rotates
+the momentum at fixed magnitude. In the units used here,
+\[
+ R[\mathrm{m}] =
+ \frac{p_T[\mathrm{GeV}/c]}{0.299792458\,|q/e|\,|B[\mathrm{T}]|},
+ \qquad
+ s_{\mathrm{chord}}=R-\sqrt{R^2-(L/2)^2},
+\]
+where \(L\) is the chord length. Reversing the charge reverses the signed
+curvature. Zero field gives a straight track. The convergence test uses the
+same RK4 step as the Python tracker but disables momentum renormalization
+and fits endpoint error against the exact orbit. The six step lengths span
+125 to \(3.90625\,\mathrm{mm}\).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.79\linewidth]{docs/assets/rk4-convergence.png}
+  \caption{Endpoint error for a one-metre uniform-field orbit on log--log
+  axes. The fitted slope is 3.99985. The dashed line shows fourth-order
+  scaling, for which halving the step reduces the error by about 16.}
+\end{figure}
+
+The 18 OAE comparisons vary momentum, pseudorapidity, and charge. RK4 and
+DOP853 use the same pinned field function, a matched path length, and
+separate solvers. The maximum discrepancy was \(3.29\times10^{-12}\,\mathrm{m}\).
+The maximum monitored relative momentum drift before renormalization was
+\(6.66\times10^{-16}\). A separate boundary case terminated at
+\(1.15334\,\mathrm{m}\). That field-limit check concerns the domain of the
+model. Accuracy against the actual CMS field would require independent
+measurements or run-era conditions evidence.
+
+The cover shows entry 4 of \path{tests/golden/delphes_sample.root}.
+PYTHIA8 8.312 generated the \(13\,\mathrm{TeV}\) dimuon events with seed 42
+and DELPHES 3.5.1 reconstructed them with the CMS card. HEPLab propagates
+the two reconstructed momentum vectors from the origin in an ideal
+solenoid. The projections depict extrapolated paths rather than measured
+detector hits. The committed fixture retains original physical leaf values
+in a compact ROOT projection.
+
+\subsection{Frozen and separate-file CMS comparisons}
+
+For four-momenta \(p_1\) and \(p_2\), the invariant mass is
+\(m_{\mu\mu}^2=(p_1+p_2)^2\) in natural units. Measurement mode ranks
+opposite-charge pairs by scalar \(p_T\) sum before applying the mass
+window, with ties broken by original object order. This avoids a direct
+preference for a candidate whose mass already lies near a resonance target.
+Trigger and offline acceptance can still shape the resulting spectrum.
+
+The frozen result uses an event-disjoint split within one file. Its
+\(\Upsilon(2S)\) held-out mean is \(9.974000\,\mathrm{GeV}\). The
+\(-49.30\,\mathrm{MeV}\) residual exceeds the original tolerance of
+\(30\,\mathrm{MeV}\). The original report, selected pairs, and threshold are preserved.
+
+The exploratory check uses a different certified Run2016G file in CERN Open
+Data record 30522. The declared range was \([100000,300000)\). The source
+size and Adler-32 were verified. Of 200,000 certified entries, 2,717 fired
+a specified \(\Upsilon\) trigger, 2,618 furnished a selected pair, and
+1,809 fell in the joint fit window of \(8.85\) to \(10.85\,\mathrm{GeV}\).
+Selected event identities had zero overlap with the frozen development
+fixture. The source files belong to the same data-taking campaign.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+State & Legacy fit & Binned fit & Joint mean & Residual \\
+      & (GeV) & (GeV) & (GeV) & (MeV) \\
+\midrule
+\(\Upsilon(1S)\) & 9.44312 & 9.44155 & \(9.44479\pm0.00514\) & \(-15.51\) \\
+\(\Upsilon(2S)\) & 10.03763 & 10.02140 & \(10.01359\pm0.00992\) & \(-9.67\) \\
+\(\Upsilon(3S)\) & 10.34000 & 10.34000 & \(10.32484\pm0.01167\) & \(-30.36\) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The joint fit uses three Gaussian peaks with separately fitted means and
+a common width, plus an exponential background. The baseline uses a binned
+single-peak likelihood in each original window. Both single-window
+\(\Upsilon(3S)\) means reached the lower mean bound. In the joint fit this
+state missed the \(30\,\mathrm{MeV}\) diagnostic tolerance by
+\(0.36\,\mathrm{MeV}\), with a fit error of \(11.67\,\mathrm{MeV}\).
+All 100 seeded Poisson injections converged without bound hits. Observed
+coverage of nominal 95\% intervals was 95\%, 92\%, and 93\%, with
+mean biases of \(+0.30\), \(+1.17\), and \(-0.80\,\mathrm{MeV}\).
+These are same-model statistical tests. They leave detector corrections,
+line-shape mismatch, and systematic uncertainty outside the study.
+
+\subsection{Rust and Python comparison}
+
+On a fixed Windows CPU fixture, the composite trajectory operation was
+measured after 50 warm-ups and over 500 calls per route. Python took
+\(1.178\,\mathrm{ms}\) median and \(1.719\,\mathrm{ms}\) at the 95th
+percentile. The freshly built Rust/PyO3 route took \(0.283\) and
+\(0.497\,\mathrm{ms}\). Four fixtures agreed within numerical comparison
+tolerances. The pre-encoded PyO3 path had a \(0.083\,\mathrm{ms}\) median
+and Python-only JSON encoding and decoding had a \(0.177\,\mathrm{ms}\)
+median. These per-operation timings describe a fixed workload.
+
 \section{Verification and release practice}
 
 HEPLab maintains a traceability approach connecting requirements, contracts,
@@ -448,6 +570,13 @@ contracts, or inconsistent identifiers. They cannot establish that an
 algorithm is scientifically correct. Likewise, a successful build or test suite
 does not amount to independent physics review.
 
+The verified Windows run passed 446 Python tests with a freshly built Rust
+extension, including offline ROOT projections, cache and artifact
+recovery, concurrent publication, and the frozen resonance replay. Four
+gallery notebooks and the offline Z masterclass ran in fresh kernels with
+the fit required to converge. Ruff, mypy, wheel packaging, Mermaid, and the
+strict handbook build were checked separately.
+
 \section{Current implementation status}
 
 \begin{longtable}{P{0.24\textwidth} P{0.38\textwidth} P{0.30\textwidth}}
@@ -456,8 +585,8 @@ does not amount to independent physics review.
 \midrule
 \endhead
 CMS data &
-NanoAOD reader, chunked data path, certification support, range-aware cache,
-and a 100-event remote-read demonstration. &
+NanoAOD reader, certification, a range-aware cache, native-branch ROOT fixtures,
+and a checksum-verified separate file slice. &
 Production-scale throughput, broad independent samples, full correction
 inventory, and complete preservation evidence. \\
 Dimuon analysis &
@@ -500,8 +629,8 @@ feature count alone. The near-term priorities documented in the repository are:
 \begin{enumerate}
   \item Strengthen the CMS data foundation with appropriate independent
   samples, correction and trigger provenance, and exact source coverage.
-  \item Resolve and report the failing low-mass resonance regression using
-  predeclared, mass-independent selection and independent data where available.
+  \item Investigate the frozen resonance failure and the separate-file
+  differences with predeclared models and additional data-taking periods.
   \item Match CMS data with a suitable official simulation sample before making
   detector-response or closure claims.
   \item Continue calibration and held-out checks for each detector model and
@@ -527,13 +656,20 @@ workflows.
 \subsection{Python analysis package}
 
 \begin{lstlisting}
-pip install -e .
-pip install -e '.[analysis]'
+uv sync --locked --python 3.12 --extra analysis
+uv run --offline --no-sync heplab run dimuon --simulation --input examples/dimuon/synthetic-events.json --output artifacts/quickstart-dimuon.json
+uv run --offline --no-sync heplab reproduce artifacts/quickstart-dimuon.json
+uv run --offline --no-sync heplab plot artifacts/quickstart-dimuon.json
+\end{lstlisting}
 
-heplab version
-heplab catalog list
-heplab run dimuon --input events.json --output artifacts/dimuon.json
-heplab plot artifacts/dimuon.json
+The quickstart selects one dimuon from three synthetic events and verifies
+the replay digest. Reproduce the paper figures and bounds from the repository
+root with the locked analysis environment.
+
+\begin{lstlisting}
+uv run --offline --no-sync python tools/render_paper_event.py
+uv run --offline --no-sync python tools/verify_curvature.py --plot artifacts/rk4-convergence.png
+uv run --no-sync python -m tools.verify_upsilon_holdout --output artifacts/upsilon-separate-file-v1.json
 \end{lstlisting}
 
 The dimuon input may be a JSON list of schema-v1 events or an object containing
@@ -545,18 +681,14 @@ particular runtime.
 \subsection{Local interfaces and documentation}
 
 \begin{lstlisting}
-heplab gui --open-browser
 dotnet run --project web/HEPLab.Web
 mkdocs build --strict
 cmake --preset windows-ninja
 \end{lstlisting}
 
-These commands refer to separate interfaces: the first opens a local
-compatibility workbench, the second runs the ASP.NET Core site, the third
-builds the engineering handbook, and the fourth configures the native desktop
-preset. Successful setup depends on the relevant SDKs and system dependencies.
-A configured or built shell does not by itself indicate complete backend
-integration or physics validation.
+The site, engineering handbook, and native Qt application are separate
+entry points. The Windows portable package ships a local Python worker
+and can run the analytic example offline.
 
 \section{Licensing, data use, and attribution}
 

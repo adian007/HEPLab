@@ -31,6 +31,9 @@ and its selected-pair input is
 The JSON records source integrity, certification and manifest hashes, selected
 pair hash, split and candidate-selection algorithm IDs, environment versions,
 and deterministic fit-result digest. The fixture is about 3.9 MB.
+CI verifies the frozen report and candidate byte hashes. On each platform
+it refits the frozen candidates, compares peak means and widths within
+0.1 MeV, and requires the original reference thresholds and decisions.
 
 The predeclared checks give an overall `failed_reference_regression` result.
 J/ψ, Υ(1S) and Υ(3S) held-out reference-mass gates pass; the Υ(2S) held-out

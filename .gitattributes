@@ -1,2 +1,6 @@
 # Checked-in JSON includes resources verified by exact byte hashes.
 *.json text eol=lf
+
+# Preserve the published byte hashes of vendored references.
+**/muE_silicon_Si.txt text eol=lf
+web/HEPLab.Web/wwwroot/vendor/fonts/*-LICENSE.txt text eol=crlf

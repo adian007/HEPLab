@@ -37,7 +37,7 @@ field parameterization. PYTHIA8 and DELPHES supply the separate fast-simulation
 chain, and SciPy and iminuit supply numerical solvers. Experimental detector
 calibration and cross-section inference remain open.
 
-[Methods, commands, evidence files, and CV wording](docs/engineering/portfolio-evidence.md) · [Frozen CMS regression](docs/engineering/cms-physics-regression-v2.md)
+[Illustrated project paper (PDF)](docs/assets/HEPLab-Project-Documentation.pdf) · [Methods, evidence files, and CV wording](docs/engineering/portfolio-evidence.md) · [Frozen CMS regression](docs/engineering/cms-physics-regression-v2.md)
 
 ## How it fits together
 
