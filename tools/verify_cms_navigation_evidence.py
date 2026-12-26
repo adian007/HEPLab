@@ -28,9 +28,7 @@ def main() -> int:
 
     requirement_register = load(ROOT / "docs/engineering/requirements.json")
     geometry_requirement = next(
-        row
-        for row in requirement_register["requirements"]
-        if row["id"] == "TRANSPORT-002"
+        row for row in requirement_register["requirements"] if row["id"] == "TRANSPORT-002"
     )
     assert geometry_requirement["status"] == "verified"
     assert any(

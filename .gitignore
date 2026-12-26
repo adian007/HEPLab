@@ -40,6 +40,7 @@ src/heplab/data/*
 Cargo.lock
 !kernels/physics-core/Cargo.lock
 !kernels/Cargo.lock
+!kernels/portable/Cargo.lock
 !desktop/core/Cargo.lock
 !desktop/src-tauri/Cargo.lock
 

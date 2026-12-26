@@ -21,6 +21,8 @@ app.MapGet("/search-index.json", (SiteContentService content) => Results.Json(co
 app.MapGet("/downloads/z-boson.ipynb", () => Results.File(
     Path.Combine(AppContext.BaseDirectory, "Downloads", "z-boson.ipynb"),
     "application/x-ipynb+json", "z-boson.ipynb"));
+app.MapGet("/engine/field-v1.wasm", () => Results.File(
+    Path.Combine(AppContext.BaseDirectory, "Engine", "field-v1.wasm"), "application/wasm"));
 app.MapStaticAssets();
 app.MapRazorPages().WithStaticAssets();
 

@@ -1,0 +1,652 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://heplab.invalid/scientific-v1.schema.json",
+  "$defs": {
+    "AnalysisResult": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RunProvenance"
+        },
+        "observable": {
+          "minLength": 1,
+          "title": "Observable",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Values",
+          "type": "array"
+        },
+        "histograms": {
+          "items": {
+            "$ref": "#/$defs/HistogramResult"
+          },
+          "title": "Histograms",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "provenance",
+        "observable",
+        "values",
+        "histograms"
+      ],
+      "title": "AnalysisResult",
+      "type": "object"
+    },
+    "DetectorResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RunProvenance"
+        },
+        "object_id": {
+          "minimum": 0,
+          "title": "Object Id",
+          "type": "integer"
+        },
+        "accepted": {
+          "title": "Accepted",
+          "type": "boolean"
+        },
+        "deposit_gev": {
+          "minimum": 0,
+          "title": "Deposit Gev",
+          "type": "number"
+        }
+      },
+      "required": [
+        "version",
+        "provenance",
+        "object_id",
+        "accepted",
+        "deposit_gev"
+      ],
+      "title": "DetectorResponse",
+      "type": "object"
+    },
+    "ExperimentPackage": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "config": {
+          "$ref": "#/$defs/SimulationConfig"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrajectoryResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "title",
+        "config",
+        "result"
+      ],
+      "title": "ExperimentPackage",
+      "type": "object"
+    },
+    "HistogramResult": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RunProvenance"
+        },
+        "edges": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Edges",
+          "type": "array"
+        },
+        "counts": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Counts",
+          "type": "array"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/UncertaintyModel"
+        }
+      },
+      "required": [
+        "version",
+        "provenance",
+        "edges",
+        "counts",
+        "uncertainty"
+      ],
+      "title": "HistogramResult",
+      "type": "object"
+    },
+    "ParticleDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "pdg_id": {
+          "title": "Pdg Id",
+          "type": "integer"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "mass_gev_c2": {
+          "minimum": 0,
+          "title": "Mass Gev C2",
+          "type": "number"
+        },
+        "charge_e": {
+          "title": "Charge E",
+          "type": "number"
+        },
+        "lifetime_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lifetime S"
+        },
+        "decay_modes": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Decay Modes",
+          "type": "array"
+        },
+        "capabilities": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "pdg_id",
+        "name",
+        "mass_gev_c2",
+        "charge_e",
+        "lifetime_s",
+        "decay_modes",
+        "capabilities",
+        "reference"
+      ],
+      "title": "ParticleDefinition",
+      "type": "object"
+    },
+    "ParticleState": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "pdg_id": {
+          "title": "Pdg Id",
+          "type": "integer"
+        },
+        "position_m": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position M",
+          "type": "array"
+        },
+        "momentum_gev_c": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Momentum Gev C",
+          "type": "array"
+        },
+        "time_ns": {
+          "minimum": 0,
+          "title": "Time Ns",
+          "type": "number"
+        }
+      },
+      "required": [
+        "version",
+        "pdg_id",
+        "position_m",
+        "momentum_gev_c",
+        "time_ns"
+      ],
+      "title": "ParticleState",
+      "type": "object"
+    },
+    "RunProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "backend": {
+          "minLength": 1,
+          "title": "Backend",
+          "type": "string"
+        },
+        "units": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minProperties": 1,
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Units",
+          "type": "object"
+        },
+        "numerical_settings": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "minProperties": 1,
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Numerical Settings",
+          "type": "object"
+        },
+        "config_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Config Sha256",
+          "type": "string"
+        },
+        "validation": {
+          "enum": [
+            "unverified",
+            "tested",
+            "validated",
+            "calibrated",
+            "failed"
+          ],
+          "title": "Validation",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seed"
+        },
+        "sources": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "model",
+        "backend",
+        "units",
+        "numerical_settings",
+        "config_sha256",
+        "validation",
+        "seed",
+        "sources",
+        "limitations"
+      ],
+      "title": "RunProvenance",
+      "type": "object"
+    },
+    "SimulationConfig": {
+      "additionalProperties": false,
+      "description": "Uniform-field transverse muon experiment, initial momentum along +x.",
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "model": {
+          "const": "uniform-muon-v1",
+          "title": "Model",
+          "type": "string"
+        },
+        "pt_gev_c": {
+          "maximum": 1000,
+          "minimum": 0.1,
+          "title": "Pt Gev C",
+          "type": "number"
+        },
+        "bz_t": {
+          "maximum": 10,
+          "minimum": -10,
+          "title": "Bz T",
+          "type": "number"
+        },
+        "charge_e": {
+          "enum": [
+            -1,
+            1
+          ],
+          "title": "Charge E",
+          "type": "integer"
+        },
+        "path_m": {
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "title": "Path M",
+          "type": "number"
+        },
+        "intervals": {
+          "maximum": 2048,
+          "minimum": 2,
+          "title": "Intervals",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "model",
+        "pt_gev_c",
+        "bz_t",
+        "charge_e",
+        "path_m",
+        "intervals"
+      ],
+      "title": "SimulationConfig",
+      "type": "object"
+    },
+    "TrajectoryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RunProvenance"
+        },
+        "config": {
+          "$ref": "#/$defs/SimulationConfig"
+        },
+        "points_m": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 2049,
+          "minItems": 3,
+          "title": "Points M",
+          "type": "array"
+        },
+        "flight_ns": {
+          "exclusiveMinimum": 0,
+          "title": "Flight Ns",
+          "type": "number"
+        },
+        "radius_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Radius M"
+        },
+        "max_momentum_drift_gev_c": {
+          "minimum": 0,
+          "title": "Max Momentum Drift Gev C",
+          "type": "number"
+        }
+      },
+      "required": [
+        "version",
+        "provenance",
+        "config",
+        "points_m",
+        "flight_ns",
+        "radius_m",
+        "max_momentum_drift_gev_c"
+      ],
+      "title": "TrajectoryResult",
+      "type": "object"
+    },
+    "UncertaintyModel": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "method": {
+          "enum": [
+            "event_sumw2",
+            "event_jacobian",
+            "systematic"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "maxItems": 2048,
+          "minItems": 1,
+          "title": "Covariance",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "method",
+        "covariance"
+      ],
+      "title": "UncertaintyModel",
+      "type": "object"
+    },
+    "ValidationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "provenance": {
+          "$ref": "#/$defs/RunProvenance"
+        },
+        "criterion": {
+          "minLength": 1,
+          "title": "Criterion",
+          "type": "string"
+        },
+        "residual": {
+          "title": "Residual",
+          "type": "number"
+        },
+        "tolerance": {
+          "minimum": 0,
+          "title": "Tolerance",
+          "type": "number"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "version",
+        "provenance",
+        "criterion",
+        "residual",
+        "tolerance",
+        "passed"
+      ],
+      "title": "ValidationReport",
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/ParticleDefinition"
+    },
+    {
+      "$ref": "#/$defs/ParticleState"
+    },
+    {
+      "$ref": "#/$defs/SimulationConfig"
+    },
+    {
+      "$ref": "#/$defs/RunProvenance"
+    },
+    {
+      "$ref": "#/$defs/TrajectoryResult"
+    },
+    {
+      "$ref": "#/$defs/DetectorResponse"
+    },
+    {
+      "$ref": "#/$defs/UncertaintyModel"
+    },
+    {
+      "$ref": "#/$defs/HistogramResult"
+    },
+    {
+      "$ref": "#/$defs/AnalysisResult"
+    },
+    {
+      "$ref": "#/$defs/ValidationReport"
+    },
+    {
+      "$ref": "#/$defs/ExperimentPackage"
+    }
+  ]
+}

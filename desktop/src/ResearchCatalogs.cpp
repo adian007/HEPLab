@@ -65,10 +65,10 @@ QString documentStyleSheet(const QPalette&)
 {
     const auto pal = QApplication::palette();
     const bool dark = pal.color(QPalette::Base).lightness() < 128;
-    const QString text = dark ? QStringLiteral("#e4edf5") : QStringLiteral("#152635");
-    const QString muted = dark ? QStringLiteral("#9fb1c2") : QStringLiteral("#4c6073");
-    const QString border = dark ? QStringLiteral("#39424e") : QStringLiteral("#c5d1dc");
-    const QString accent = dark ? QStringLiteral("#83d2ee") : QStringLiteral("#185f83");
+    const QString text = dark ? QStringLiteral("#e8eefb") : QStringLiteral("#131c2e");
+    const QString muted = dark ? QStringLiteral("#8e9cb8") : QStringLiteral("#56647d");
+    const QString border = dark ? QStringLiteral("#232e45") : QStringLiteral("#d6deea");
+    const QString accent = dark ? QStringLiteral("#56cdfc") : QStringLiteral("#0969b8");
     return QStringLiteral(
         "body { color: %1; font-size: 10pt; }"
         "h2 { margin: 0 0 8px 0; font-size: 14pt; color: %1; }"

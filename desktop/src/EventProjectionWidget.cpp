@@ -314,11 +314,17 @@ void EventProjectionWidget::wheelEvent(QWheelEvent* event)
     event->accept();
 }
 
+void EventProjectionWidget::setPlayback(double fraction)
+{
+    playback_ = std::clamp(fraction, 0.0, 1.0);
+    update();
+}
+
 void EventProjectionWidget::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.fillRect(rect(), QColor("#101820"));
+    painter.fillRect(rect(), QColor("#0e1013"));
     plotRect_ = rect().adjusted(60, 34, -20, -54);
     if (plotRect_.width() < 8 || plotRect_.height() < 8) return;
 
@@ -413,18 +419,19 @@ void EventProjectionWidget::paintEvent(QPaintEvent*)
     }
 
     if (trajectoriesVisible_) {
-        const QColor muonNegative("#61D1FF");
-        const QColor muonPositive("#FFB34D");
-        const QColor otherNegative("#4D8FB3");
-        const QColor otherPositive("#C28557");
+        const QColor muonNegative("#4C8DFF");
+        const QColor muonPositive("#FF6B6B");
+        const QColor otherNegative("#4470B8");
+        const QColor otherPositive("#B85C62");
         const QColor neutral("#99E694");
         const bool hasSelection = selectedObjectId_ >= 0;
         for (const heplab::DisplayTrack& track : eventData_.tracks) {
             if (track.positionsM.isEmpty()) continue;
             QPainterPath path;
             bool first = true;
-            for (const heplab::Position3M& point : track.positionsM) {
-                const QPointF projected = projectPosition(point, projection_);
+            const int tip = static_cast<int>(std::ceil(playback_ * (track.positionsM.size() - 1)));
+            for (int sample = 0; sample <= tip; ++sample) {
+                const QPointF projected = projectPosition(track.positionsM.at(sample), projection_);
                 const QPointF pixel = toPixel(projected.x(), projected.y());
                 if (first) {
                     path.moveTo(pixel);
@@ -449,13 +456,13 @@ void EventProjectionWidget::paintEvent(QPaintEvent*)
                                 Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             painter.drawPath(path);
             if (!track.positionsM.isEmpty()) {
-                const QPointF last = projectPosition(track.positionsM.last(), projection_);
+                const QPointF last = projectPosition(track.positionsM.at(tip), projection_);
                 const QPointF endpoint = toPixel(last.x(), last.y());
                 painter.setPen(QPen(QColor("#101820"), 1.0));
                 painter.setBrush(trackColor);
                 painter.drawEllipse(endpoint, isSelected ? 3.8 : 2.8, isSelected ? 3.8 : 2.8);
             }
-            if (!crossingsVisible_) continue;
+            if (!crossingsVisible_ || playback_ < 1.0) continue;
             painter.setPen(QPen(QColor("#EAF2F8"), 1.0));
             painter.setBrush(QColor("#EAF2F8"));
             for (const heplab::PredictedCrossing& crossing : track.predictedCrossings) {

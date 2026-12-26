@@ -1,6 +1,7 @@
 #include "ScientificPlotWidget.h"
 
-#include <QHash>
+#include <QMap>
+#include <QMouseEvent>
 #include <QHelpEvent>
 #include <QJsonArray>
 #include <QPainter>
@@ -13,6 +14,16 @@ namespace {
 QRectF plotArea(const QRect& bounds)
 {
     return QRectF(bounds).adjusted(64, 42, -24, -52);
+}
+
+// A 1, 2 or 5 step (times a power of ten) giving about four intervals.
+double niceStep(double span)
+{
+    const double raw = span / 4.0;
+    const double magnitude = std::pow(10.0, std::floor(std::log10(raw)));
+    for (const double factor : {1.0, 2.0, 5.0})
+        if (raw <= factor * magnitude) return factor * magnitude;
+    return 10.0 * magnitude;
 }
 }
 
@@ -146,12 +157,15 @@ void ScientificPlotWidget::rebuildHistogram()
     const auto range = axisRange_.value_or(naturalAxisRange());
     minimum_ = range.first;
     maximum_ = range.second;
-    counts_.fill(0.0, binCount_);
-    variances_.fill(0.0, binCount_);
-    cumulativeVariances_.fill(0.0, binCount_);
-    totalInRange_ = 0.0;
+    rows_.fill(BinRow{}, binCount_);
+    eventIndices_.fill({}, binCount_);
+    const double step = (maximum_ - minimum_) / binCount_;
+    for (int i = 0; i < binCount_; ++i) {
+        rows_[i].low = minimum_ + i * step;
+        rows_[i].high = minimum_ + (i + 1) * step;
+    }
     underflow_ = overflow_ = 0;
-    QHash<qint64, QHash<int, double>> eventCounts;
+    QMap<qint64, QMap<int, double>> eventCounts;
     for (const auto& sample : values) {
         if (sample.value < minimum_) {
             ++underflow_;
@@ -160,20 +174,46 @@ void ScientificPlotWidget::rebuildHistogram()
         } else {
             const int bin = std::min(binCount_ - 1, static_cast<int>(
                 (sample.value - minimum_) / (maximum_ - minimum_) * binCount_));
-            counts_[bin] += sample.weight;
-            totalInRange_ += sample.weight;
+            rows_[bin].count += sample.weight;
             eventCounts[sample.event][bin] += sample.weight;
         }
     }
-    for (const auto& event : eventCounts) {
-        for (auto bin = event.cbegin(); bin != event.cend(); ++bin)
-            variances_[bin.key()] += bin.value() * bin.value();
+    totalInRange_ = 0.0;
+    for (auto& row : rows_) {
+        totalInRange_ += row.count;
+        row.cumulative = totalInRange_;
+    }
+    normalized_ = totalInRange_ > 0 && std::isfinite(totalInRange_);
+    for (auto& row : rows_)
+        row.normalized = normalized_ ? row.count / totalInRange_ : qQNaN();
+
+    // C = sum_e v_e v_e^T. Accumulate the norms of J v_e directly,
+    // including bins where this event only contributes to the denominator.
+    for (auto it = eventCounts.cbegin(); it != eventCounts.cend(); ++it) {
+        const auto& event = it.value();
+        // Legacy samples without an index have negative synthetic keys.
+        if (it.key() >= 0) {
+            for (auto entry = event.cbegin(); entry != event.cend(); ++entry)
+                eventIndices_[entry.key()].append(it.key());
+        }
+        double total = 0.0;
+        for (double weight : event) total += weight;
         double prefix = 0.0;
         for (int i = 0; i < binCount_; ++i) {
-            prefix += event.value(i, 0.0);
-            cumulativeVariances_[i] += prefix * prefix;
+            auto& row = rows_[i];
+            const double w = event.value(i);
+            prefix += w;
+            row.uncertainty = std::hypot(row.uncertainty, w);
+            row.cumulativeUncertainty = std::hypot(row.cumulativeUncertainty, prefix);
+            if (normalized_) {
+                const double delta = (w - row.normalized * total) / totalInRange_;
+                row.normalizedUncertainty = std::hypot(row.normalizedUncertainty, delta);
+                normalized_ = std::isfinite(row.normalizedUncertainty);
+            }
         }
     }
+    if (!normalized_)
+        for (auto& row : rows_) row.normalized = row.normalizedUncertainty = qQNaN();
     eventCount_ = eventCounts.size();
     setAccessibleDescription(tr("%1 samples, %2 bins, %3 underflow and %4 overflow.")
         .arg(values.size()).arg(binCount_).arg(underflow_).arg(overflow_));
@@ -185,38 +225,37 @@ int ScientificPlotWidget::populatedBinCount() const
 {
     int populated = 0;
     for (int i = 0; i < binCount_; ++i) {
-        if (counts_.at(i) != 0.0 || variances_.at(i) > 0.0) ++populated;
+        if (rows_[i].count != 0.0 || rows_[i].uncertainty > 0.0) ++populated;
     }
     return populated;
 }
 
-QVector<ScientificPlotWidget::BinRow> ScientificPlotWidget::binRows() const
+QByteArray ScientificPlotWidget::binsCsv() const
 {
-    QVector<BinRow> rows;
-    rows.reserve(binCount_);
-    const double step = (maximum_ - minimum_) / binCount_;
-    const bool canNorm = totalInRange_ > 0.0;
-    double running = 0.0;
-    for (int i = 0; i < binCount_; ++i) {
-        const double c = counts_.at(i);
-        const double u = std::sqrt(variances_.at(i));
-        running += c;
-        rows.append({
-            minimum_ + i * step,
-            minimum_ + (i + 1) * step,
-            c,
-            u,
-            canNorm ? c / totalInRange_ : 0.0,
-            canNorm ? u / totalInRange_ : 0.0,
-            running,
-            std::sqrt(cumulativeVariances_.at(i)),
-        });
+    QByteArray data = "# Errors: independent events, clustered samples, unit-area Jacobian\n";
+    if (!normalized_) data += "# Unit-area normalization unavailable; fields left blank\n";
+    data += "bin_low,bin_high,count,uncertainty_event_sumw2,normalized_fraction,normalized_uncertainty,cumulative,cumulative_uncertainty\n";
+    for (const auto& r : rows_) {
+        QByteArrayList fields;
+        for (double value : {r.low, r.high, r.count, r.uncertainty, r.normalized,
+                             r.normalizedUncertainty, r.cumulative, r.cumulativeUncertainty})
+            fields << (std::isfinite(value) ? QByteArray::number(value, 'g', 17) : QByteArray());
+        data += fields.join(',') + '\n';
     }
-    return rows;
+    return data;
 }
 
 bool ScientificPlotWidget::event(QEvent* event)
 {
+    if (event->type() == QEvent::MouseButtonPress) {
+        const auto* mouse = static_cast<QMouseEvent*>(event);
+        const auto area = plotArea(rect());
+        if (mouse->button() == Qt::LeftButton && eventCount_ && area.contains(mouse->position())) {
+            const double x = (mouse->position().x() - area.left()) / area.width();
+            emit binActivated(std::clamp(int(x * binCount_), 0, binCount_ - 1));
+            return true;
+        }
+    }
     if (event->type() != QEvent::ToolTip) return QWidget::event(event);
     const auto* help = static_cast<QHelpEvent*>(event);
     const auto plot = plotArea(rect());
@@ -227,22 +266,19 @@ bool ScientificPlotWidget::event(QEvent* event)
     const int bin = std::clamp(static_cast<int>((help->pos().x() - plot.left())
         / plot.width() * binCount_), 0, binCount_ - 1);
     const double step = (maximum_ - minimum_) / binCount_;
-    const double count = counts_[bin];
-    const double uncertainty = std::sqrt(variances_[bin]);
+    const auto& row = rows_.at(bin);
     QString tip = tr("%1 to %2 · %3\n%4: %5\nEvent-level uncertainty: ±%6")
         .arg(minimum_ + bin * step, 0, 'g', 5).arg(minimum_ + (bin + 1) * step, 0, 'g', 5)
         .arg(units(), weighted_ ? tr("Sum of weights") : tr("Entries"))
-        .arg(count, 0, 'g', 6).arg(uncertainty, 0, 'g', 4);
-    if (graphMode_ == GraphMode::NormalizedShape && totalInRange_ > 0.0) {
+        .arg(row.count, 0, 'g', 6).arg(row.uncertainty, 0, 'g', 4);
+    if (graphMode_ == GraphMode::NormalizedShape && normalized_) {
         tip += tr("\nNormalized fraction: %1 ± %2")
-            .arg(count / totalInRange_, 0, 'g', 4)
-            .arg(uncertainty / totalInRange_, 0, 'g', 3);
+            .arg(row.normalized, 0, 'g', 4)
+            .arg(row.normalizedUncertainty, 0, 'g', 3);
     } else if (graphMode_ == GraphMode::Cumulative) {
-        double cum = 0.0;
-        for (int i = 0; i <= bin; ++i) cum += counts_[i];
         tip += tr("\nCumulative: %1 ± %2")
-            .arg(cum, 0, 'g', 6)
-            .arg(std::sqrt(cumulativeVariances_[bin]), 0, 'g', 4);
+            .arg(row.cumulative, 0, 'g', 6)
+            .arg(row.cumulativeUncertainty, 0, 'g', 4);
     }
     QToolTip::showText(help->globalPos(), tip, this);
     return true;
@@ -270,31 +306,30 @@ void ScientificPlotWidget::paintEvent(QPaintEvent*)
             tr("The current run has no entries for this observable."));
         return;
     }
-    if (graphMode_ == GraphMode::NormalizedShape && totalInRange_ <= 0.0) {
+    if (graphMode_ == GraphMode::NormalizedShape && !normalized_) {
         painter.drawText(plot, Qt::AlignCenter | Qt::TextWordWrap,
-            tr("Unit-area normalization is unavailable because the in-range sum of weights is non-positive (%1).")
+            tr("Unit-area normalization is unavailable (in-range sum of weights %1).")
                 .arg(totalInRange_, 0, 'g', 4));
         return;
     }
 
     QVector<double> plotCounts(binCount_, 0.0);
     QVector<double> plotErrors(binCount_, 0.0);
-    if (graphMode_ == GraphMode::NormalizedShape) {
-        for (int i = 0; i < binCount_; ++i) {
-            plotCounts[i] = counts_[i] / totalInRange_;
-            plotErrors[i] = std::sqrt(variances_[i]) / totalInRange_;
+    for (int i = 0; i < binCount_; ++i) {
+        const auto& row = rows_.at(i);
+        if (graphMode_ == GraphMode::NormalizedShape) {
+            plotCounts[i] = row.normalized;
+            plotErrors[i] = row.normalizedUncertainty;
+        } else if (graphMode_ == GraphMode::Cumulative) {
+            plotCounts[i] = row.cumulative;
+            plotErrors[i] = row.cumulativeUncertainty;
+        } else {
+            plotCounts[i] = row.count;
+            plotErrors[i] = row.uncertainty;
         }
-    } else if (graphMode_ == GraphMode::Cumulative) {
-        double running = 0.0;
-        for (int i = 0; i < binCount_; ++i) {
-            running += counts_[i];
-            plotCounts[i] = running;
-            plotErrors[i] = std::sqrt(cumulativeVariances_[i]);
-        }
-    } else {
-        for (int i = 0; i < binCount_; ++i) {
-            plotCounts[i] = counts_[i];
-            plotErrors[i] = std::sqrt(variances_[i]);
+        if (!std::isfinite(plotCounts[i]) || !std::isfinite(plotErrors[i])) {
+            painter.drawText(plot, Qt::AlignCenter, tr("Histogram exceeds numerical range."));
+            return;
         }
     }
 
@@ -316,10 +351,18 @@ void ScientificPlotWidget::paintEvent(QPaintEvent*)
     const auto tick = [](double value) { return QString::number(value, 'g', 4); };
     QColor grid = ink;
     grid.setAlpha(42);
-    for (int line = 0; line <= 4; ++line) {
-        const double fraction = line / 4.0;
-        const double value = log ? std::pow(10.0, scale(bottom) + fraction * (scale(top) - scale(bottom)))
-                                 : bottom + (top - bottom) * fraction;
+    QVector<double> ticks;
+    const double span = top - bottom;
+    if (!log && std::isfinite(span) && span > 0) {
+        const double step = niceStep(span);
+        const double first = std::ceil(bottom / step);
+        for (int index = 0; index < 12 && (first + index) * step <= top; ++index)
+            ticks << (first + index) * step;
+    } else {
+        for (int line = 0; line <= 4; ++line)
+            ticks << std::pow(10.0, scale(bottom) + line / 4.0 * (scale(top) - scale(bottom)));
+    }
+    for (const double value : ticks) {
         const double position = y(value);
         painter.setPen(grid);
         painter.drawLine(QPointF(plot.left(), position), QPointF(plot.right(), position));
@@ -328,7 +371,7 @@ void ScientificPlotWidget::paintEvent(QPaintEvent*)
                          Qt::AlignRight | Qt::AlignVCenter, tick(value));
     }
 
-    const QColor accent = colors.highlight().color();
+    const QColor accent = colors.link().color();
     const double binWidth = plot.width() / binCount_;
     painter.save();
     painter.setClipRect(plot);
@@ -343,8 +386,14 @@ void ScientificPlotWidget::paintEvent(QPaintEvent*)
         const double left = plot.left() + i * binWidth;
         if (graphMode_ == GraphMode::Bars && count != 0) {
             const double zero = y(0);
-            painter.fillRect(QRectF(left, std::min(zero, position),
-                std::max(1.0, binWidth - 1.0), std::abs(zero - position)), accent);
+            const QRectF bar(left + std::min(1.0, binWidth * 0.08), std::min(zero, position),
+                std::max(1.0, binWidth - 2.0), std::abs(zero - position));
+            QLinearGradient shade(bar.topLeft(), bar.bottomLeft());
+            QColor faded = accent;
+            faded.setAlpha(110);
+            shade.setColorAt(0.0, accent);
+            shade.setColorAt(1.0, faded);
+            painter.fillRect(bar, shade);
         } else if (stepLine) {
             if (graphMode_ == GraphMode::NormalizedShape && count > 0.0) {
                 QColor fill = accent;

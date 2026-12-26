@@ -356,6 +356,7 @@ def report_from_rows(
         }
         for name in RESONANCES
     }
+
     def replay_peak(name, split, window):
         saved = archived_report["fits"][name][f"{split}_fit"] if archived_report else None
         initial = None
@@ -389,7 +390,9 @@ def report_from_rows(
         alternate = fit_peak(masses[name]["heldout"], tuple(RESONANCES[name]["window_gev"]))
         result["upsilon_2s_default_start_diagnostic"] = {
             "fit": alternate,
-            "reference_gate": evaluate_reference(alternate, reference["resonance_masses_gev"][name]),
+            "reference_gate": evaluate_reference(
+                alternate, reference["resonance_masses_gev"][name]
+            ),
         }
 
     # Z uses its independent high-mass data/MC template and held-out closure.

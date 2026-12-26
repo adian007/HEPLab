@@ -147,7 +147,7 @@ def main() -> None:
             "request_sha256": digest(request),
             "reference_output_sha256": digest(reference),
             "reference": measure(
-                lambda: execute(request, backend="reference"), args.warmup, args.repeats
+                lambda r=request: execute(r, backend="reference"), args.warmup, args.repeats
             ),
             "rust": None,
             "semantic_parity": "not_run_rust_unavailable",
@@ -165,15 +165,15 @@ def main() -> None:
             row["rust_output_sha256"] = digest(native)
             row["semantic_parity"] = "pass"
             row["rust"] = measure(
-                lambda: execute(request, backend="rust"), args.warmup, args.repeats
+                lambda r=request: execute(r, backend="rust"), args.warmup, args.repeats
             )
             row["pyo3_preencoded"] = measure(
-                lambda: heplab_kernels.run_json(serialized), args.warmup, args.repeats
+                lambda s=serialized: heplab_kernels.run_json(s), args.warmup, args.repeats
             )
             row["python_json_only"] = measure(
-                lambda: (
-                    json.dumps(request, sort_keys=True, allow_nan=False),
-                    json.loads(response),
+                lambda r=request, p=response: (
+                    json.dumps(r, sort_keys=True, allow_nan=False),
+                    json.loads(p),
                 ),
                 args.warmup,
                 args.repeats,

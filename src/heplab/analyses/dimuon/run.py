@@ -132,7 +132,7 @@ def process(events, config: dict) -> dict:
     weights: list[float] = []
     event_bin_variance = [0.0] * (len(edges) + 1)
     invalid = 0
-    multi_candidate_events = 0
+    clusters: list[dict] = []
     candidate_limit = config.get("limits", {}).get("max_candidates", 100_000)
     if type(candidate_limit) is not int or candidate_limit <= 0:
         raise ValueError("candidate storage budget must be positive")
@@ -242,8 +242,6 @@ def process(events, config: dict) -> dict:
             reference_mass = config["selection"]["pairs"]["reference_mass"]
             accepted = [min(accepted, key=lambda x: (abs(x[0] - reference_mass), x[0], -x[1]))]
         passed("mass_window")
-        if len(accepted) > 1:
-            multi_candidate_events += 1
         if len(masses) + len(accepted) > candidate_limit:
             raise ValueError("candidate output budget exceeded")
         event_bins: dict[int, float] = {}
@@ -253,6 +251,16 @@ def process(events, config: dict) -> dict:
             weights.append(weight)
             index = bisect_right(edges, mass)
             event_bins[index] = event_bins.get(index, 0) + weight
+        if len(accepted) > 1:
+            # Store only clustered events. Flow candidates do not enter the shape.
+            clusters.append(
+                {
+                    "weight": weight,
+                    "bins": [
+                        bisect_right(edges, m) - 1 for m, _ in accepted if edges[0] <= m < edges[-1]
+                    ],
+                }
+            )
         for index, contribution in event_bins.items():
             event_bin_variance[index] += contribution * contribution
     snapshot = hist.snapshot()
@@ -273,7 +281,7 @@ def process(events, config: dict) -> dict:
         "cutflow": cutflow,
         "cutflow_weighted": weighted,
         "invalid_objects": invalid,
-        "multi_candidate_events": multi_candidate_events,
+        "multi_candidate_events": len(clusters),
         "candidate_policy": policy,
         "histogram": {
             "observable": "dimuon_mass",
@@ -284,6 +292,7 @@ def process(events, config: dict) -> dict:
             "counts": snapshot["sumw_with_flow"][1:-1],
             "sumw2": snapshot["sumw2_with_flow"][1:-1],
             "event_sumw2": event_bin_variance[1:-1],
+            **({"event_clusters_v1": clusters} if clusters else {}),
             "entries": len(masses),
             "flow": snapshot,
         },

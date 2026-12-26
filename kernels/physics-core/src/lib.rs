@@ -1,13 +1,17 @@
 //! Safe, checked physics primitives. Uniform-field motion is vacuum-only.
 #![forbid(unsafe_code)]
 
+pub mod cascade;
 pub mod cms_field;
+pub mod field_lab;
 pub mod geometry;
 pub mod histogram;
 pub mod material;
 pub mod protocol;
 pub mod random;
 pub mod response;
+pub mod silicon;
+pub mod teaching_peak;
 pub mod trajectory;
 
 use serde::{Deserialize, Serialize};
@@ -124,6 +128,8 @@ pub struct TrackState {
     pub time_ns: f64,
 }
 
+const CURVATURE: f64 = 0.299_792_458;
+
 pub fn propagate_uniform_bz(
     state: TrackState,
     path_length_m: f64,
@@ -142,7 +148,7 @@ pub fn propagate_uniform_bz(
         p.is_finite() && p > 0.0,
         "stopped particle has no direction",
     )?;
-    let omega = -0.299_792_458 * state.charge * bz_tesla / p;
+    let omega = -CURVATURE * state.charge * bz_tesla / p;
     let angle = omega * path_length_m;
     finite(&[angle])?;
     let a2 = angle * angle;

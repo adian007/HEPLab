@@ -44,6 +44,9 @@ public:
     void setMuonLayerOpacity(MuonLayer layer, float opacity);
     void setMuonCutaway(bool enabled, CutawayAxis axis, float positionM, bool keepPositive);
     void setTrajectoriesVisible(bool visible);
+    void setDetectorVisible(bool visible);
+    int litCellCount() const;
+    void setPlayback(double fraction);  // share of each path that is drawn
     int selectedObjectId() const;
     int trackCount() const;
     int visibleSegmentCount() const;
@@ -78,6 +81,14 @@ private:
     bool crossingsVisible_ = true;
     bool initialized_ = false;
     bool contextAvailable_ = false;
+    double playback_ = 1.0;
+    bool detectorVisible_ = true;
+    int litCellCount_ = 0;
+    std::unique_ptr<QOpenGLShaderProgram> detectorShader_;
+    std::unique_ptr<QOpenGLBuffer> detectorBuffer_;
+    std::unique_ptr<QOpenGLBuffer> litBuffer_;
+    int detectorVertices_ = 0;
+    int litVertices_ = 0;
     std::unique_ptr<QOpenGLShaderProgram> shader_;
     std::unique_ptr<QOpenGLShaderProgram> trackShader_;
     std::unique_ptr<QOpenGLShaderProgram> muonSurfaceShader_;
@@ -118,6 +129,10 @@ private:
     QMatrix4x4 viewProjection() const;
     void rebuildScene();
     void loadMuonLayers();
+    void loadDetector();
+    void rebuildHits();
+    void drawDetector(const QMatrix4x4& mvp);
+    bool showsDetector() const;
     void drawMuonLayers(const QMatrix4x4& mvp);
     int hitTest(const QPointF& pixel) const;
 };

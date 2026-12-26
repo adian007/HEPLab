@@ -5,6 +5,9 @@ use serde_json::{json, Value};
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    FieldLab {
+        config: crate::field_lab::Config,
+    },
     TraceCmsTracker {
         state: TrackState,
         path_length_m: f64,
@@ -68,6 +71,7 @@ enum Request {
 
 fn execute(request: Request) -> crate::Result<Value> {
     Ok(match request {
+        Request::FieldLab { config } => crate::field_lab::run(config, || false)?,
         Request::TraceCmsTracker {
             state,
             path_length_m,

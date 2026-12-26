@@ -34,7 +34,10 @@ public:
     void setLogarithmicCounts(bool enabled);
     void setShowUncertainties(bool enabled);
 
-    QVector<BinRow> binRows() const;
+    QVector<BinRow> binRows() const { return rows_; }
+    bool normalizationAvailable() const { return normalized_; }
+    QVector<qint64> eventIndices(int bin) const { return eventIndices_.value(bin); }
+    QByteArray binsCsv() const;
     QString title() const;
     QString units() const;
     bool isWeighted() const { return weighted_; }
@@ -47,6 +50,7 @@ public:
 
 signals:
     void histogramChanged();
+    void binActivated(int bin);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -72,9 +76,9 @@ private:
     bool logarithmicCounts_ = false;
     bool showUncertainties_ = true;
     std::optional<QPair<double, double>> axisRange_;
-    QVector<double> counts_;
-    QVector<double> variances_;
-    QVector<double> cumulativeVariances_;
+    QVector<BinRow> rows_;
+    QVector<QVector<qint64>> eventIndices_;
+    bool normalized_ = false;
     double totalInRange_ = 0.0;
     double minimum_ = 0.0;
     double maximum_ = 1.0;

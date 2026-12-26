@@ -19,9 +19,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: python tools/check_site_contract.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test "web/tests/*.test.mjs"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - run: rustup target add wasm32-unknown-unknown
       - run: dotnet restore web/HEPLab.Web/HEPLab.Web.csproj
       - run: dotnet build web/HEPLab.Web/HEPLab.Web.csproj --no-restore --configuration Release
       - run: python tools/check_site_runtime.py --app web/HEPLab.Web/bin/Release/net10.0/HEPLab.Web.dll --content-root web/HEPLab.Web
@@ -40,8 +45,8 @@ jobs:
           version: "0.12.1"
           enable-cache: true
       - run: uv sync --locked --python 3.12 --extra dev
-      - run: uv run --no-sync ruff check src tests
-      - run: uv run --no-sync ruff format --check src tests
+      - run: uv run --no-sync ruff check src tests tools desktop mobile
+      - run: uv run --no-sync ruff format --check src tests tools desktop mobile
       - run: uv run --no-sync mypy src
 
   test:
@@ -148,6 +153,18 @@ jobs:
             .cache/cargo-target
           key: rust-physics-${{ runner.os }}-${{ hashFiles('kernels/**/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: rust-physics-${{ runner.os }}-
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo fmt --manifest-path kernels/portable/Cargo.toml --check
+      - run: cargo test --locked --manifest-path kernels/portable/Cargo.toml
+      - run: cargo clippy --locked --manifest-path kernels/portable/Cargo.toml --all-targets -- -D warnings
+      - run: cargo build --locked --release --manifest-path kernels/portable/Cargo.toml
+      - run: cargo build --locked --release --manifest-path kernels/portable/Cargo.toml --target wasm32-unknown-unknown
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.1"
+      - run: uv sync --locked --extra serve
+      - run: uv run --no-sync python tools/verify_live_z.py .cache/cargo-target/wasm32-unknown-unknown/release/heplab_portable.wasm
+      - run: uv run --no-sync python tools/verify_field_lab.py --native .cache/cargo-target/release/libheplab_portable.so --wasm .cache/cargo-target/wasm32-unknown-unknown/release/heplab_portable.wasm
       - run: cargo fmt --manifest-path kernels/physics-core/Cargo.toml --check
       - run: cargo fmt --manifest-path kernels/Cargo.toml --check
       - run: cargo test --locked --manifest-path kernels/physics-core/Cargo.toml
@@ -155,6 +172,37 @@ jobs:
       - run: cargo build --locked --release --manifest-path kernels/physics-core/Cargo.toml
       - run: cargo build --locked --manifest-path kernels/Cargo.toml
       - run: python tools/verify_rust_engine.py --binary .cache/cargo-target/release/heplab-physics --extension .cache/cargo-target/debug/libheplab_kernels.so
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - run: rustup target add aarch64-linux-android x86_64-linux-android
+      - run: cargo build --locked --release --manifest-path kernels/portable/Cargo.toml --target-dir kernels/portable/target
+      - run: flutter pub get --enforce-lockfile
+        working-directory: mobile
+      - run: flutter analyze
+        working-directory: mobile
+      - run: flutter test --dart-define=HEPLAB_LIBRARY="$GITHUB_WORKSPACE/kernels/portable/target/release/libheplab_portable.so"
+        working-directory: mobile
+      - name: Build the Android engine and APK
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          python3 mobile/build_native.py android
+          cd mobile
+          flutter build apk --debug --target-platform android-arm64,android-x64
+          python3 verify_apk.py build/app/outputs/flutter-apk/app-debug.apk --nm "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
 
   docker:
     runs-on: ubuntu-latest

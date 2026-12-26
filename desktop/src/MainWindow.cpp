@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "FieldLab.h"
 #include <QDockWidget>
 #include <QGridLayout>
 #include <QSlider>
@@ -8,6 +9,9 @@
 #include <QTextBrowser>
 #include <QTabWidget>
 #include "WorkbenchTheme.h"
+#include "UiKit.h"
+#include <QEvent>
+#include <QFrame>
 #include "ResearchCatalogs.h"
 #include <QToolBar>
 #include <QSettings>
@@ -73,35 +77,48 @@ QString evidenceNumber(const QJsonObject& record, const QString& key, double sca
                             : QStringLiteral("Unavailable");
 }
 
+QString badge(const QString& text, const QColor& color)
+{
+    return QStringLiteral("<span style='color:%1; font-weight:700'>● %2</span>")
+        .arg(color.name(), text.toHtmlEscaped());
+}
+
 QString validationReport(const QJsonObject& evidence)
 {
     const auto silicon = evidence.value("silicon").toObject();
     const auto field = evidence.value("cms_field").toObject();
     QUrl reference(silicon.value("source_url").toString());
     if (reference.scheme() != "https") reference = QUrl();
-    const QString status = field.value("passed").isBool()
-        ? (field.value("passed").toBool() ? "PASS" : "FAIL") : "UNAVAILABLE";
+    const WorkbenchColors c = workbenchColors(workbenchIsDark());
+    const bool known = field.value("passed").isBool();
+    const bool passed = field.value("passed").toBool();
+    const QString status = known ? (passed ? "PASS" : "FAIL") : "UNAVAILABLE";
     return QString(
         "<h2>Numerical verification</h2>"
-        "<h3>CMS tracker field · %1</h3><p>%2</p>"
-        "<table cellspacing='8'><tr><td>Model</td><td>%3</td></tr>"
+        "<p style='color:%12'>Software checks against pinned references. "
+        "They do not establish detector calibration.</p>"
+        "<h3>CMS tracker field &nbsp; %1</h3><p>%2</p>"
+        "<table cellspacing='0' cellpadding='7' width='100%'>"
+        "<tr><td width='45%'>Model</td><td>%3</td></tr>"
         "<tr><td>Maximum vector residual [T]</td><td>%4</td></tr>"
         "<tr><td>RMS vector residual [T]</td><td>%5</td></tr>"
         "<tr><td>Maximum permitted residual [T]</td><td>%6</td></tr>"
         "<tr><td>Tracker reference rows</td><td>%7</td></tr></table>"
-        "<h3>Silicon energy loss · %8</h3><p>%9</p>"
-        "<p>Maximum held-out relative error: %10%. "
+        "<h3>Silicon energy loss &nbsp; %8</h3><p>%9</p>"
+        "<p>Maximum held-out relative error: <b>%10%</b>. "
         "<a href='%11'>Reference data</a></p>")
-        .arg(status, field.value("scope").toString().toHtmlEscaped(),
+        .arg(badge(status, known ? (passed ? c.good : c.bad) : c.warn),
+             field.value("scope").toString().toHtmlEscaped(),
              field.value("model").toString().toHtmlEscaped(),
              evidenceNumber(field, "max_vector_error_t"),
              evidenceNumber(field, "rms_vector_error_t"),
              evidenceNumber(field, "gate_max_vector_error_t"),
              evidenceNumber(field, "tracker_rows"),
-             silicon.value("status").toString("Unavailable").toHtmlEscaped(),
+             badge(silicon.value("status").toString("Unavailable"), c.accent),
              silicon.value("scope").toString().toHtmlEscaped(),
              evidenceNumber(silicon, "max_abs_relative_error", 100.0),
-             reference.toString(QUrl::FullyEncoded).toHtmlEscaped());
+             reference.toString(QUrl::FullyEncoded).toHtmlEscaped(),
+             c.muted.name());
 }
 
 void addTechnicalDetails(QVBoxLayout* layout, QTextEdit* viewer)
@@ -210,7 +227,7 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
     const QSettings preferences;
     applyWorkbenchTheme(preferences.value("appearance/dark", true).toBool(),
                         preferences.value("appearance/compact", false).toBool());
-    resize(1280, 820);
+    resize(1360, 860);
 
     projects_ = std::make_unique<ProjectStore>(projectsDirectory);
     projectRoot_ = projects_->activeProjectRoot();
@@ -227,12 +244,13 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
     shellLayout->setSpacing(0);
     auto* rail = new QWidget(center);
     rail->setObjectName("workspaceRail");
-    rail->setFixedWidth(176);
+    rail->setAttribute(Qt::WA_StyledBackground);
+    rail->setFixedWidth(208);
     auto* railLayout = new QVBoxLayout(rail);
     railLayout->setContentsMargins(10, 12, 10, 10);
     auto* brandRow = new QHBoxLayout();
-    brandRow->setContentsMargins(4, 4, 4, 12);
-    brandRow->setSpacing(8);
+    brandRow->setContentsMargins(4, 0, 4, 10);
+    brandRow->setSpacing(9);
     auto* logo = new QLabel(rail);
     const QPixmap logoPix(QStringLiteral(":/branding/heplab-logo.png"));
     if (!logoPix.isNull()) {
@@ -247,6 +265,7 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
     navigation_ = new QListWidget(rail);
     navigation_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     navigation_->setTextElideMode(Qt::ElideRight);
+    navigation_->setIconSize(QSize(18, 18));
     railLayout->addWidget(navigation_, 1);
     navigation_->setObjectName("mainNavigation");
     navigation_->setAccessibleName("Scientific workspaces");
@@ -259,6 +278,18 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
         "Validation",
         "Learning / Documentation",
     });
+    using ui::Glyph;
+    const Glyph glyphs[] = {Glyph::Projects, Glyph::Simulation, Glyph::Inspector, Glyph::Data,
+                            Glyph::Runs, Glyph::Validation, Glyph::Learning};
+    for (int row = 0; row < navigation_->count(); ++row) {
+        navigation_->item(row)->setIcon(ui::icon(glyphs[row]));
+        navigation_->item(row)->setToolTip(
+            QString("%1  (Alt+%2)").arg(navigation_->item(row)->text()).arg(row + 1));
+    }
+    auto* footer = new QLabel("Educational models\nNot detector-calibrated", rail);
+    footer->setObjectName("railFooter");
+    footer->setContentsMargins(8, 0, 0, 2);
+    railLayout->addWidget(footer);
 
     pages_ = new QStackedWidget(center);
     const QStringList titles = {
@@ -273,21 +304,8 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
     for (const auto& title : titles) {
         auto* page = new QWidget(pages_);
         auto* layout = new QVBoxLayout(page);
-        layout->setContentsMargins(18, 12, 18, 12);
+        layout->setContentsMargins(18, 14, 18, 14);
         layout->setSpacing(10);
-        auto* heading = new QLabel(title, page);
-        QFont headingFont = heading->font();
-        headingFont.setPointSize(18);
-        headingFont.setBold(true);
-        heading->setFont(headingFont);
-        heading->setWordWrap(true);
-        heading->setProperty("workspaceTitle", true);
-        if (title == "Event Inspector") {
-            heading->hide();
-            layout->setContentsMargins(0, 0, 0, 0);
-        } else {
-            layout->addWidget(heading);
-        }
         if (title == "HEPLab Projects") {
             buildHomePage(page);
         } else if (title == "Simulation") {
@@ -309,6 +327,7 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
             validationSummary_ = new QTextBrowser(page);
             validationSummary_->setObjectName("validationReport");
             validationSummary_->setOpenExternalLinks(true);
+            validationSummary_->document()->setDocumentMargin(18);
             validationSummary_->setPlainText("Waiting for validation data from the local worker.");
             layout->addWidget(validationSummary_, 2);
             addTechnicalDetails(layout, validationView_);
@@ -321,10 +340,14 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
     navigation_->setCurrentRow(0);
     pages_->setCurrentIndex(0);
     shellLayout->addWidget(rail);
-    shellLayout->addWidget(pages_, 1);
+    auto* column = new QVBoxLayout;
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(0);
+    shellLayout->addLayout(column, 1);
     setCentralWidget(center);
     buildStatusBar();
-    buildCommandBar();
+    buildHeader(column);
+    column->addWidget(pages_, 1);
     restoreGeometry(preferences.value("workspace/window").toByteArray());
 
     if (qEnvironmentVariableIsEmpty("HEPLAB_DISABLE_WORKER_FOR_TESTS")) {
@@ -336,6 +359,7 @@ MainWindow::MainWindow(QWidget* parent, const QString& projectsDirectory)
         connect(worker_.get(), &WorkerClient::workerError,
                 this, [this](const QString& message) {
                     statusLabel_->setText(message);
+                    setEngineState("error", "Engine error");
                 });
         worker_->start(findRepositoryRoot(), projectRoot_);
     }
@@ -358,6 +382,7 @@ MainWindow::~MainWindow()
 void MainWindow::buildStatusBar()
 {
     statusLabel_ = new QLabel("Native shell ready - backend not yet connected");
+    statusLabel_->setMinimumWidth(1);
     statusBar()->addWidget(statusLabel_, 1);
     activeProjectLabel_ = new QLabel(projects_->project(projects_->activeProjectId()).value("name").toString(), this);
     statusBar()->addPermanentWidget(activeProjectLabel_);
@@ -369,38 +394,59 @@ void MainWindow::buildStatusBar()
 
 }
 
-void MainWindow::buildCommandBar()
+void MainWindow::buildHeader(QVBoxLayout* column)
 {
-    auto* bar = addToolBar("Workbench commands");
-    bar->setObjectName("workbenchCommands");
-    bar->setMovable(false);
-    auto* workspaceMenu = menuBar()->addMenu("&Workspace");
-    auto* project = workspaceMenu->addAction("Projects");
-    project->setShortcut(QKeySequence("Alt+1"));
-    connect(project, &QAction::triggered, this, [this] { navigation_->setCurrentRow(0); });
-    auto* run = bar->addAction("Run simulation");
-    run->setShortcut(QKeySequence("Ctrl+Return"));
-    connect(run, &QAction::triggered, runButton_, &QPushButton::click);
+    auto* header = new QWidget(centralWidget());
+    header->setObjectName("workspaceHeader");
+    header->setAttribute(Qt::WA_StyledBackground);
+    auto* row = new QHBoxLayout(header);
+    row->setContentsMargins(18, 8, 12, 8);
+    row->setSpacing(10);
+    auto* title = new QLabel(header);
+    title->setObjectName("pageTitle");
+    title->setMinimumWidth(1);
+    row->addWidget(title, 1);
+    eventSummaryLabel_->setMinimumWidth(1);
+    eventSummaryLabel_->setMaximumWidth(310);
+    row->addWidget(eventSummaryLabel_, 0, Qt::AlignVCenter);
+    workerPill_ = new QLabel(header);
+    workerPill_->setObjectName("workerPill");
+    row->addWidget(workerPill_, 0, Qt::AlignVCenter);
+    setEngineState("off", "Engine offline");
+
+    // Actions live on the window so their shortcuts work without a menu bar.
+    const auto command = [this](const QString& text, const QKeySequence& keys = {}) {
+        auto* action = new QAction(text, this);
+        action->setShortcut(keys);
+        addAction(action);
+        return action;
+    };
+    auto* menu = new QMenu(this);
+    auto* workspaceMenu = menu->addMenu("&Workspace");
+    const QStringList names{"Projects", "Simulation", "Event Inspector", "CMS Open Data",
+                            "Runs and comparisons", "Validation", "Learning"};
+    for (int index = 0; index < names.size(); ++index) {
+        auto* action = command(names.at(index), QKeySequence(QString("Alt+%1").arg(index + 1)));
+        connect(action, &QAction::triggered, this, [this, index] { navigation_->setCurrentRow(index); });
+        workspaceMenu->addAction(action);
+    }
+    auto* fieldLab = command("Magnetic field laboratory");
+    fieldLab->setObjectName("openFieldLab");
+    fieldLab->setIcon(ui::icon(ui::Glyph::Field));
+    connect(fieldLab, &QAction::triggered, this, [this] { openFieldLab(this); });
+    workspaceMenu->addSeparator();
+    workspaceMenu->addAction(fieldLab);
+
+    runAction_ = command("Run simulation", QKeySequence("Ctrl+Return"));
+    connect(runAction_, &QAction::triggered, runButton_, &QPushButton::click);
     connect(runButton_, &QPushButton::clicked, this, [this] { navigation_->setCurrentRow(1); });
-    auto* inspector = workspaceMenu->addAction("Event Inspector");
-    inspector->setShortcut(QKeySequence("Alt+3"));
-    connect(inspector, &QAction::triggered, this, [this] { navigation_->setCurrentRow(2); });
-    auto* commands = bar->addAction("Commands…");
-    commands->setShortcut(QKeySequence("Ctrl+K"));
-    connect(commands, &QAction::triggered, this, [this] {
-        QStringList names;
-        for (int row = 0; row < navigation_->count(); ++row)
-            names << navigation_->item(row)->text();
-        bool accepted = false;
-        const auto choice = QInputDialog::getItem(this, "Workbench commands",
-            "Open workspace", names, navigation_->currentRow(), true, &accepted);
-        const int row = names.indexOf(choice);
-        if (accepted && row >= 0) navigation_->setCurrentRow(row);
-    });
-    auto* view = menuBar()->addMenu("&View");
+    menu->addAction(runAction_);
+
+    auto* view = menu->addMenu("&View");
     for (const auto& entry : {qMakePair("Dark theme", "appearance/dark"),
                              qMakePair("Expert density", "appearance/compact")}) {
-        auto* action = view->addAction(entry.first);
+        auto* action = command(entry.first);
+        view->addAction(action);
         action->setCheckable(true);
         action->setChecked(QSettings().value(entry.second, entry.second == QString("appearance/dark")).toBool());
         connect(action, &QAction::toggled, this, [key = QString(entry.second)](bool enabled) {
@@ -413,6 +459,83 @@ void MainWindow::buildCommandBar()
             applyWorkbenchTheme(dark, compact);
         });
     }
+
+    auto* commands = command("Commands…", QKeySequence("Ctrl+K"));
+    connect(commands, &QAction::triggered, this, [this, commands] {
+        QList<QAction*> available;
+        for (auto* action : actions())
+            if (action != commands) available << action;
+        ui::showCommandPalette(this, available);
+    });
+    auto* search = new QPushButton(header);
+    headerSearch_ = search;
+    search->setObjectName("commandSearch");
+    search->setIcon(ui::icon(ui::Glyph::Search));
+    search->setAccessibleName("Search commands");
+    connect(search, &QPushButton::clicked, commands, &QAction::trigger);
+    row->addWidget(search);
+
+    headerRun_ = new QPushButton("Run", header);
+    headerRun_->setObjectName("headerRun");
+    headerRun_->setProperty("primary", true);
+    headerRun_->setToolTip("Run the configured simulation (Ctrl+Enter)");
+    headerRun_->setEnabled(runButton_->isEnabled());
+    connect(headerRun_, &QPushButton::clicked, runAction_, &QAction::trigger);
+    runButton_->installEventFilter(this);
+    row->addWidget(headerRun_);
+
+    auto* menuButton = new QToolButton(header);
+    menuButton->setIcon(ui::icon(ui::Glyph::Menu));
+    menuButton->setAccessibleName("Main menu");
+    menuButton->setToolTip("Workspaces and appearance");
+    menuButton->setMenu(menu);
+    menuButton->setPopupMode(QToolButton::InstantPopup);
+    row->addWidget(menuButton);
+    column->addWidget(header);
+    header->installEventFilter(this);
+
+    const auto showHeading = [this, title](int index) {
+        static const char* const headings[] = {"Projects", "Simulation", "Event Inspector",
+            "CMS Open Data", "Runs and comparisons", "Validation", "Learning"};
+        if (index < 0 || index > 6) return;
+        title->setText(headings[index]);
+        layoutHeader();
+    };
+    connect(navigation_, &QListWidget::currentRowChanged, header, showHeading);
+    showHeading(navigation_->currentRow());
+}
+
+void MainWindow::setEngineState(const QString& state, const QString& text)
+{
+    if (!workerPill_) return;
+    workerPill_->setText(text);
+    workerPill_->setProperty("state", state);
+    workerPill_->style()->unpolish(workerPill_);
+    workerPill_->style()->polish(workerPill_);
+}
+
+// A narrow window keeps the page title: the search button shrinks to its icon
+// and the event summary (repeated in the details panel) is dropped.
+void MainWindow::layoutHeader()
+{
+    const bool narrow = headerSearch_->parentWidget()->width() < 1000;
+    headerSearch_->setText(narrow ? QString() : QStringLiteral("Search…   Ctrl+K"));
+    headerSearch_->setStyleSheet(narrow ? QStringLiteral("min-width: 16px;") : QString());
+    headerSearch_->setToolTip("Search commands (Ctrl+K)");
+    eventSummaryLabel_->setVisible(!narrow && navigation_->currentRow() == 2);
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (headerSearch_ && watched == headerSearch_->parentWidget() && event->type() == QEvent::Resize)
+        layoutHeader();
+    if (watched == runButton_ && event->type() == QEvent::EnabledChange && headerRun_) {
+        const bool ready = runButton_->isEnabled();
+        headerRun_->setEnabled(ready);
+        if (ready) setEngineState("ready", "Engine ready");
+        else if (worker_) setEngineState("busy", "Working…");
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::buildRunsPage(QWidget* page)
@@ -499,14 +622,7 @@ void MainWindow::buildRunsPage(QWidget* page)
             .arg(runId, scientificPlot_->title(), scientificPlot_->units(), modeName)
             .arg(scientificPlot_->entryCount()).arg(scientificPlot_->eventCount())
             .arg(scientificPlot_->underflowCount()).arg(scientificPlot_->overflowCount()).toUtf8();
-        out += "bin_low,bin_high,count,uncertainty_event_sumw2,normalized_fraction,normalized_uncertainty,cumulative,cumulative_uncertainty\n";
-        for (const auto& r : rows) {
-            out += QString("%1,%2,%3,%4,%5,%6,%7,%8\n")
-                .arg(r.low, 0, 'g', 8).arg(r.high, 0, 'g', 8)
-                .arg(r.count, 0, 'g', 8).arg(r.uncertainty, 0, 'g', 8)
-                .arg(r.normalized, 0, 'g', 8).arg(r.normalizedUncertainty, 0, 'g', 8)
-                .arg(r.cumulative, 0, 'g', 8).arg(r.cumulativeUncertainty, 0, 'g', 8).toUtf8();
-        }
+        out += scientificPlot_->binsCsv();
         if (csvFile.write(out) != out.size() || !csvFile.commit()) {
             statusLabel_->setText("Could not write the CSV export.");
         } else {
@@ -539,7 +655,7 @@ void MainWindow::buildRunsPage(QWidget* page)
     plots->addWidget(scientificPlot_);
     comparisonPanel_ = new QWidget(plots);
     auto* comparisonLayout = new QVBoxLayout(comparisonPanel_);
-    comparisonLayout->setContentsMargins(0, 0, 0, 0);
+    comparisonLayout->setContentsMargins(8, 6, 0, 0);
     comparisonTitle_ = new QLabel(comparisonPanel_);
     comparisonTitle_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     comparisonPlot_ = new ScientificPlotWidget(comparisonPanel_);
@@ -608,6 +724,41 @@ void MainWindow::buildRunsPage(QWidget* page)
     binTable_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     binLayout->addWidget(binTable_, 1);
     analysisTabs->addTab(binPage, "Bin values");
+    auto* links = new QHBoxLayout;
+    auto* members = new QComboBox(binPage);
+    members->setObjectName("runBinEvents");
+    members->setAccessibleName("Events in selected bin");
+    members->setPlaceholderText("Select a bin to list its events");
+    auto* inspect = new QPushButton("Inspect event", binPage);
+    inspect->setEnabled(false);
+    links->addWidget(members, 1);
+    links->addWidget(inspect);
+    binLayout->addLayout(links);
+    binTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    binTable_->setSelectionMode(QAbstractItemView::SingleSelection);
+    connect(binTable_, &QTableWidget::currentCellChanged, this, [this, members, inspect](int row) {
+        members->clear();
+        const auto ids = scientificPlot_->eventIndices(row);
+        for (auto id : ids) {
+            if (id < completedEventCount())
+                members->addItem(tr("Event %1 of %2").arg(id + 1).arg(completedEventCount()), id);
+        }
+        members->setPlaceholderText(row < 0 ? tr("Select a bin to list its events")
+                                            : tr("No linked events in this bin"));
+        if (members->count()) members->setCurrentIndex(0);
+        inspect->setEnabled(members->count() && !currentRunId_.isEmpty());
+    });
+    connect(scientificPlot_, &ScientificPlotWidget::histogramChanged, binTable_,
+        [this] { binTable_->setCurrentCell(-1, -1); });
+    connect(scientificPlot_, &ScientificPlotWidget::binActivated, this,
+        [this, analysisTabs, binPage](int row) {
+            analysisTabs->setCurrentWidget(binPage);
+            binTable_->setCurrentCell(row, 0);
+            binTable_->setFocus();
+        });
+    connect(inspect, &QPushButton::clicked, this, [this, members] {
+        if (members->currentIndex() >= 0) requestInspectorEvent(members->currentData().toInt());
+    });
 
     refreshCutflow();
     refreshBinTable();
@@ -710,12 +861,14 @@ void MainWindow::refreshBinTable()
     for (int i = 0; i < rows.size(); ++i) {
         const auto& r = rows.at(i);
         binTable_->setItem(i, 0, new QTableWidgetItem(
-            QString("[%1, %2)").arg(r.low, 0, 'g', 4).arg(r.high, 0, 'g', 4)));
+            QString(i + 1 == rows.size() ? "[%1, %2]" : "[%1, %2)").arg(r.low, 0, 'g', 4).arg(r.high, 0, 'g', 4)));
         const QStringList vals{
             QString::number(r.count, 'g', 6),
             QString::number(r.uncertainty, 'g', 4),
-            QString::number(r.normalized, 'g', 4),
-            QString::number(r.cumulative, 'g', 6),
+            scientificPlot_->normalizationAvailable()
+                ? QString("%1 ± %2").arg(r.normalized, 0, 'g', 6).arg(r.normalizedUncertainty, 0, 'g', 4)
+                : tr("Unavailable"),
+            QString("%1 ± %2").arg(r.cumulative, 0, 'g', 6).arg(r.cumulativeUncertainty, 0, 'g', 4),
         };
         for (int c = 0; c < vals.size(); ++c) {
             auto* item = new QTableWidgetItem(vals.at(c));
@@ -748,18 +901,11 @@ void MainWindow::buildEventInspectorPage(QWidget* page)
     workspace->setObjectName("inspectorWorkspace");
     workspace->setDockOptions(QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks);
     inspectorDockHost_ = workspace;
-    layout->setContentsMargins(12, 10, 12, 10);
+    layout->setContentsMargins(12, 6, 12, 10);
     layout->setSpacing(8);
-    auto* title = new QLabel("Event Inspector", page);
-    title->setProperty("workspaceTitle", true);
     eventSummaryLabel_ = new QLabel("Run a simulation or open a saved event", page);
     eventSummaryLabel_->setObjectName("eventSummary");
     eventSummaryLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    auto* summary = new QHBoxLayout;
-    summary->addWidget(title);
-    summary->addStretch();
-    summary->addWidget(eventSummaryLabel_);
-    layout->addLayout(summary);
     layout->addWidget(workspace, 1);
 
     auto* toolbar = workspace->addToolBar("Event controls");
@@ -803,7 +949,6 @@ void MainWindow::buildEventInspectorPage(QWidget* page)
     focusCoreButton->setObjectName("focusCore");
     focusCoreButton->setToolTip("Zoom the 3D view into the inner detector core");
     toolbar->addWidget(focusCoreButton);
-    connect(focusCoreButton, &QPushButton::clicked, detector3D_, &DetectorViewport3D::focusCore);
     frameTrackButton_ = new QPushButton("Frame track", toolbar);
     frameTrackButton_->setObjectName("frameSelectedTrack");
     frameTrackButton_->setToolTip("Center the 3D camera on the selected trajectory");
@@ -825,6 +970,10 @@ void MainWindow::buildEventInspectorPage(QWidget* page)
     crossings->setToolTip("Show predicted surface intersections on displayed trajectories");
     auto* geometry = layer("Model surfaces");
     geometry->setToolTip("Surfaces supplied by the event model");
+    auto* solid = layer("Schematic detector");
+    solid->setObjectName("showDetector");
+    solid->setToolTip("A generated barrel for orientation. Lit cells mark where a path passes; "
+                      "they are not a simulated detector response.");
     display->setMenu(displayMenu);
     toolbar->addWidget(display);
     trajectoryFilter_ = new QComboBox(toolbar);
@@ -849,6 +998,7 @@ void MainWindow::buildEventInspectorPage(QWidget* page)
     addReference("Muon Technical Design Report", "https://cds.cern.ch/record/343814");
     addReference("CMS Run 3 muon system drawings", "https://cms-results.web.cern.ch/cms-results/public-results/publications/PRF-21-001/index.html");
     detector3D_ = new DetectorViewport3D(workspace);
+    connect(focusCoreButton, &QPushButton::clicked, detector3D_, &DetectorViewport3D::focusCore);
     detector3D_->setObjectName("eventViewport3D");
     auto* cmsControls = new QWidget(page);
     auto* cmsLayout = new QVBoxLayout(cmsControls);
@@ -959,6 +1109,43 @@ void MainWindow::buildEventInspectorPage(QWidget* page)
     auto* threeDLayout = new QVBoxLayout(threeDPanel);
     threeDLayout->setContentsMargins(0, 0, 0, 0);
     threeDLayout->addWidget(detector3D_, 1);
+    auto* replayRow = new QHBoxLayout;
+    replayButton_ = new QPushButton(threeDPanel);
+    replayButton_->setObjectName("replayButton");
+    replayButton_->setIcon(ui::icon(ui::Glyph::Play));
+    replayButton_->setAccessibleName("Replay trajectories");
+    replayButton_->setToolTip("Draw the trajectories point by point. Path order only, not a time scale.");
+    replaySlider_ = new QSlider(Qt::Horizontal, threeDPanel);
+    replaySlider_->setObjectName("replaySlider");
+    replaySlider_->setRange(0, 1000);
+    replaySlider_->setValue(1000);
+    replaySlider_->setAccessibleName("Fraction of each trajectory shown");
+    auto* replayValue = new QLabel("100 % of path", threeDPanel);
+    replayValue->setProperty("muted", true);
+    replayValue->setMinimumWidth(replayValue->fontMetrics().horizontalAdvance("100 % of path") + 8);
+    replayRow->addWidget(replayButton_);
+    replayRow->addWidget(replaySlider_, 1);
+    replayRow->addWidget(replayValue);
+    threeDLayout->addLayout(replayRow);
+    replayTimer_ = new QTimer(this);
+    replayTimer_->setInterval(16);
+    connect(replayTimer_, &QTimer::timeout, this, [this] {
+        replaySlider_->setValue(replaySlider_->value() + 7);
+        if (replaySlider_->value() >= replaySlider_->maximum()) stopReplay();
+    });
+    connect(replayButton_, &QPushButton::clicked, this, [this] {
+        if (replayTimer_->isActive()) { stopReplay(); return; }
+        if (replaySlider_->value() >= replaySlider_->maximum()) replaySlider_->setValue(0);
+        replayButton_->setIcon(ui::icon(ui::Glyph::Pause));
+        replayTimer_->start();
+    });
+    connect(replaySlider_, &QSlider::valueChanged, this, [this, replayValue](int value) {
+        const double fraction = value / 1000.0;
+        replayValue->setText(QString("%1 % of path").arg(qRound(fraction * 100)));
+        detector3D_->setPlayback(fraction);
+        xyProjection_->setPlayback(fraction);
+        xzProjection_->setPlayback(fraction);
+    });
 
     particleTable_ = new QTableWidget(page);
     particleTable_->setObjectName("eventParticles");
@@ -1079,6 +1266,7 @@ void MainWindow::buildEventInspectorPage(QWidget* page)
     });
     connect(grid, &QAction::toggled, detector3D_, &DetectorViewport3D::setGridVisible);
     connect(crossings, &QAction::toggled, detector3D_, &DetectorViewport3D::setCrossingsVisible);
+    connect(solid, &QAction::toggled, detector3D_, &DetectorViewport3D::setDetectorVisible);
     connect(frameTrackButton_, &QPushButton::clicked, detector3D_, &DetectorViewport3D::frameSelectedTrack);
 
     connect(previousEventButton_, &QPushButton::clicked,
@@ -1123,7 +1311,9 @@ void MainWindow::buildEventInspectorPage(QWidget* page)
 
 void MainWindow::setInspectorEvent(const QJsonObject& event)
 {
+    stopReplay();
     currentEventData_ = heplab::EventDataAdapter::fromJson(event);
+    replaySlider_->setValue(replaySlider_->maximum());
     frameTrackButton_->setEnabled(false);
     const auto trackCount = std::count_if(currentEventData_.tracks.cbegin(),
         currentEventData_.tracks.cend(), [](const auto& track) { return track.positionsM.size() > 1; });
@@ -1224,8 +1414,15 @@ void MainWindow::refreshInspectorViews()
     xzProjection_->setEvent(view);
 }
 
+void MainWindow::stopReplay()
+{
+    replayTimer_->stop();
+    replayButton_->setIcon(ui::icon(ui::Glyph::Play));
+}
+
 void MainWindow::clearInspectorEvent(const QString& message)
 {
+    stopReplay();
     currentEventData_ = {};
     trajectoryFilterAction_->setVisible(false);
     geometryTable_->setRowCount(0);
@@ -1372,7 +1569,36 @@ QString MainWindow::findRepositoryRoot() const
 
 void MainWindow::buildHomePage(QWidget* page)
 {
-    auto* layout = qobject_cast<QVBoxLayout*>(page->layout());
+    auto* layout = ui::scrollBody(page);
+
+    auto* start = new QHBoxLayout;
+    start->setSpacing(8);
+    const auto action = [this, page, start](const QString& title, int destination) {
+        auto* button = new QPushButton(title, page);
+        start->addWidget(button);
+        connect(button, &QPushButton::clicked, this, [this, destination] {
+            if (destination < 0) openFieldLab(this);
+            else navigation_->setCurrentRow(destination);
+        });
+    };
+    action("New simulation", 1);
+    action("Field laboratory", -1);
+    action("Lessons", 6);
+    start->addStretch();
+    const auto counter = [page, start](const QString& caption) {
+        auto* label = new QLabel(caption, page);
+        label->setProperty("muted", true);
+        auto* value = new QLabel("0", page);
+        start->addSpacing(12);
+        start->addWidget(label);
+        start->addWidget(value);
+        return value;
+    };
+    projectCount_ = counter("Projects");
+    runCount_ = counter("Runs");
+    completedCount_ = counter("Completed");
+    layout->addLayout(start);
+
     auto* controls = new QWidget(page);
     auto* controlLayout = new QHBoxLayout(controls);
     projectName_ = new QLineEdit(controls);
@@ -1381,6 +1607,7 @@ void MainWindow::buildHomePage(QWidget* page)
     auto* openButton = new QPushButton("Open", controls);
     auto* renameButton = new QPushButton("Rename", controls);
     auto* saveButton = new QPushButton("Save Configuration", controls);
+    controlLayout->setContentsMargins(0, 0, 0, 0);
     controlLayout->addWidget(projectName_);
     controlLayout->addWidget(newButton);
     controlLayout->addWidget(openButton);
@@ -1389,8 +1616,10 @@ void MainWindow::buildHomePage(QWidget* page)
     controlLayout->addStretch();
 
     projectList_ = new QListWidget(page);
+    projectList_->setMinimumHeight(190);
     runList_ = new QTableWidget(0, 3, page);
     runList_->setObjectName("projectRuns");
+    runList_->setMinimumHeight(150);
     runList_->setHorizontalHeaderLabels({"Run ID", "Status", "Backend"});
     runList_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     runList_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -1426,10 +1655,14 @@ void MainWindow::buildHomePage(QWidget* page)
 
     auto* lists = new QHBoxLayout();
     auto* projectColumn = new QVBoxLayout();
-    projectColumn->addWidget(new QLabel("Projects", page));
+    auto* projectsHeading = new QLabel("Projects", page);
+    projectsHeading->setProperty("cardTitle", true);
+    projectColumn->addWidget(projectsHeading);
     projectColumn->addWidget(projectList_);
     auto* runColumn = new QVBoxLayout();
-    runColumn->addWidget(new QLabel("Run History", page));
+    auto* historyHeading = new QLabel("Run history", page);
+    historyHeading->setProperty("cardTitle", true);
+    runColumn->addWidget(historyHeading);
     auto* historyTools = new QHBoxLayout;
     historyTools->addWidget(historyFilter_, 1);
     auto* sortRuns = new QCheckBox("Sort by ID", page);
@@ -1504,6 +1737,10 @@ void MainWindow::renderRunHistory()
         if (id->text() == selectedId) runList_->setCurrentCell(row, 0);
     }
     filterRunHistory();
+    int completed = 0;
+    for (const auto& run : runs) completed += run.value("status").toString() == "completed";
+    runCount_->setText(QString::number(runs.size()));
+    completedCount_->setText(QString::number(completed));
 }
 
 void MainWindow::filterRunHistory()
@@ -1530,6 +1767,7 @@ void MainWindow::refreshProjectList()
     if (activeProjectLabel_)
         activeProjectLabel_->setText(projects_->project(projects_->activeProjectId()).value("name").toString());
     projectList_->clear();
+    projectCount_->setText(QString::number(projects_->projectIds().size()));
     for (const QString& id : projects_->projectIds()) {
         const QJsonObject entry = projects_->project(id);
         auto* item = new QListWidgetItem(entry.value("name").toString());
@@ -1668,9 +1906,15 @@ void MainWindow::saveActiveProject()
 
 void MainWindow::buildSimulationPage(QWidget* page)
 {
-    auto* layout = qobject_cast<QVBoxLayout*>(page->layout());
+    auto* layout = ui::scrollBody(page);
+    auto* split = new QHBoxLayout;
+    split->setSpacing(14);
+    layout->addLayout(split, 1);
     auto* formWidget = new QWidget(page);
-    auto* form = new QFormLayout(formWidget);
+    formWidget->setMaximumWidth(470);
+    auto* form = new QVBoxLayout(formWidget);
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setSpacing(10);
 
     experiment_ = new QComboBox(formWidget);
     experiment_->setObjectName("simulationExperiment");
@@ -1746,9 +1990,8 @@ void MainWindow::buildSimulationPage(QWidget* page)
     physicalFields->addRow("Muon momentum", momentum_);
     physicalFields->addRow("Axial magnetic field", field_);
     physicalFields->addRow("Silicon thickness", thickness_);
-    auto* columns = new QHBoxLayout;
-    columns->addWidget(setup, 1);
-    columns->addWidget(physical, 1);
+    form->addWidget(setup);
+    form->addWidget(physical);
     auto* cuts = new QGroupBox("Reconstructed dimuon selection", formWidget);
     auto* cutFields = new QFormLayout(cuts);
     const auto addCut = [cuts, cutFields](const QString& label, double minimum, double maximum, double initial) {
@@ -1762,7 +2005,7 @@ void MainWindow::buildSimulationPage(QWidget* page)
     muonPtCut_ = addCut("Minimum pT [GeV/c]", 0, 500, 20);
     muonEtaCut_ = addCut("Maximum |η|", 0.01, 2.4, 2.4);
     muonIsoCut_ = addCut("Maximum relative isolation", 0, 10, 0.15);
-    columns->addWidget(cuts, 1);
+    form->addWidget(cuts);
     cuts->hide();
     connect(experiment_, &QComboBox::currentIndexChanged, formWidget,
         [this, physical, cuts, presets, updateBudget](int index) {
@@ -1774,10 +2017,12 @@ void MainWindow::buildSimulationPage(QWidget* page)
             updateBudget();
             if (collision) eventBudget_->setValue(20);
         });
-    form->addRow(columns);
     field_->setToolTip("Signed axial field in the ideal solenoid bore. Outside the bore propagation is straight.");
     thickness_->setToolTip("Thickness of the single silicon slab at one metre of path length.");
-    auto* preflight = new QLabel(formWidget);
+    auto* preflightCard = ui::card(formWidget, "Preflight");
+    auto* preflight = new QLabel(preflightCard);
+    preflight->setProperty("muted", true);
+    preflightCard->layout()->addWidget(preflight);
     preflight->setWordWrap(true);
     const auto updatePreflight = [this, preflight] {
         if (experiment_->currentIndex() == 1) {
@@ -1799,9 +2044,10 @@ void MainWindow::buildSimulationPage(QWidget* page)
     connect(eventBudget_, &QSpinBox::valueChanged, preflight, updatePreflight);
     connect(particleSource_, &QComboBox::currentIndexChanged, preflight, updatePreflight);
     updatePreflight();
-    form->addRow("Preflight", preflight);
+    form->addWidget(preflightCard);
 
     runButton_ = new QPushButton("Run", formWidget);
+
     runButton_->setObjectName("runExperiment");
     runButton_->setProperty("primary", true);
     runButton_->setEnabled(false);
@@ -1828,18 +2074,51 @@ void MainWindow::buildSimulationPage(QWidget* page)
         thickness_->setValue(1.0);
     });
     actions->addStretch();
-    form->addRow(actions);
+    form->addLayout(actions);
+    form->addStretch();
 
     resultView_ = new QTextEdit(page);
     resultView_->setReadOnly(true);
     resultView_->setPlaceholderText("No committed result.");
 
-    layout->addWidget(formWidget);
+    split->addWidget(formWidget, 4);
+    auto* outcome = new QVBoxLayout;
+    outcome->setSpacing(10);
+    split->addLayout(outcome, 6);
+
+    auto* previewCard = ui::card(page, "Bending preview");
+    auto* preview = new ui::BendPreview(previewCard);
+    preview->setObjectName("bendPreview");
+    auto* previewText = new QLabel(previewCard);
+    previewText->setObjectName("bendSummary");
+    previewText->setWordWrap(true);
+    auto* previewNote = new QLabel("Ideal helix from the inputs, before material. Not a run result.", previewCard);
+    previewNote->setProperty("muted", true);
+    previewNote->setWordWrap(true);
+    previewCard->layout()->addWidget(preview);
+    previewCard->layout()->addWidget(previewText);
+    previewCard->layout()->addWidget(previewNote);
+    outcome->addWidget(previewCard, 3);
+    const auto updatePreview = [this, preview, previewText] {
+        preview->setParameters(momentum_->value(), field_->value());
+        previewText->setText(preview->summary());
+    };
+    connect(momentum_, &QDoubleSpinBox::valueChanged, preview, updatePreview);
+    connect(field_, &QDoubleSpinBox::valueChanged, preview, updatePreview);
+    // Presets change both values while their signals are blocked.
+    connect(presets, &QComboBox::activated, preview, updatePreview);
+    connect(experiment_, &QComboBox::currentIndexChanged, previewCard, [previewCard](int index) {
+        previewCard->setVisible(index == 0);
+    });
+    updatePreview();
+
     resultSummary_ = new QTextBrowser(page);
     resultSummary_->setObjectName("experimentResult");
+    resultSummary_->setMinimumHeight(150);
+    resultSummary_->document()->setDocumentMargin(14);
     resultSummary_->setPlainText("Run the experiment to inspect its committed result.");
-    layout->addWidget(resultSummary_, 2);
-    addTechnicalDetails(layout, resultView_);
+    outcome->addWidget(resultSummary_, 2);
+    addTechnicalDetails(outcome, resultView_);
 
     connect(runButton_, &QPushButton::clicked, this, &MainWindow::startSimulationRun);
     connect(stopButton_, &QPushButton::clicked, this, &MainWindow::cancelCurrentRun);
@@ -1945,34 +2224,22 @@ void MainWindow::cancelCurrentRun()
 
 void MainWindow::previousInspectorEvent()
 {
-    if (inspectorEventIndex_ <= 0 || currentRunId_.isEmpty()) {
-        return;
-    }
-    inspectorEventIndex_ -= 1;
-    clearInspectorEvent(QString("Loading event %1 from the completed run…")
-                            .arg(inspectorEventIndex_));
-    QJsonObject args;
-    args["job_id"] = currentRunId_;
-    args["index"] = inspectorEventIndex_;
-    eventRequestId_ = worker_->sendRequest("jobs.event", args);
+    requestInspectorEvent(inspectorEventIndex_ - 1);
 }
 
 void MainWindow::nextInspectorEvent()
 {
-    if (currentRunId_.isEmpty()) {
-        return;
-    }
-    const int eventCount = completedEventCount();
-    if (inspectorEventIndex_ + 1 >= eventCount) {
-        return;
-    }
-    inspectorEventIndex_ += 1;
-    clearInspectorEvent(QString("Loading event %1 from the completed run…")
-                            .arg(inspectorEventIndex_));
-    QJsonObject args;
-    args["job_id"] = currentRunId_;
-    args["index"] = inspectorEventIndex_;
-    eventRequestId_ = worker_->sendRequest("jobs.event", args);
+    requestInspectorEvent(inspectorEventIndex_ + 1);
+}
+
+void MainWindow::requestInspectorEvent(int index)
+{
+    if (index < 0 || index >= completedEventCount() || currentRunId_.isEmpty()
+        || completedJob_.isEmpty() || !worker_ || !worker_->isRunning()) return;
+    inspectorEventIndex_ = index;
+    clearInspectorEvent(QString("Loading event %1 from the completed run…").arg(index + 1));
+    eventRequestId_ = worker_->sendRequest("jobs.event", QJsonObject{
+        {"job_id", currentRunId_}, {"index", index}});
 }
 
 void MainWindow::handleWorkerResponse(int requestId, const QJsonObject& response)

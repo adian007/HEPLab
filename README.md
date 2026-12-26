@@ -37,7 +37,13 @@ field parameterization. PYTHIA8 and DELPHES supply the separate fast-simulation
 chain, and SciPy and iminuit supply numerical solvers. Experimental detector
 calibration and cross-section inference remain open.
 
-[Illustrated project paper (PDF)](docs/assets/HEPLab-Project-Documentation.pdf) · [Methods, evidence files, and CV wording](docs/engineering/portfolio-evidence.md) · [Frozen CMS regression](docs/engineering/cms-physics-regression-v2.md)
+[Illustrated project paper (PDF)](docs/assets/HEPLab-Project-Documentation.pdf) · [Mermaid architecture diagrams](docs/engineering/paper-architecture.md) · [Methods, evidence files, and CV wording](docs/engineering/portfolio-evidence.md) · [Frozen CMS regression](docs/engineering/cms-physics-regression-v2.md)
+
+## Apps
+
+- **Desktop Workbench** (Qt): simulate, inspect events in 3D with replay, compare runs. [Build guide](docs/engineering/windows-workbench-package.md).
+- **Mobile** (Flutter): offline tracker, absorber and lessons on the Rust kernel. [Build guide](mobile/README.md).
+- **Web** (ASP.NET Core): public guide, live Z analysis and the Field Lab at `/field-lab/`. [Web guide](web/README.md).
 
 ## How it fits together
 
@@ -66,6 +72,8 @@ Run the Python suite from the repository root.
 uv sync --locked --python 3.12 --extra analysis --extra serve --extra dev
 uv run --offline --no-sync python -m pytest
 ```
+
+See [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md) and the [changelog](CHANGELOG.md).
 
 ## License
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="HEPLab">
+  <rect width="1024" height="1024" rx="200" fill="#111620"/>
+  <path d="M424 512 H600" stroke="#f5f7fa" stroke-width="58"/>
+  <g fill="none" stroke-width="104" stroke-linecap="round">
+    <path d="M300 212 Q548 512 300 812" stroke="#4c8dff"/>
+    <path d="M724 212 Q476 512 724 812" stroke="#ff5c62"/>
+  </g>
+  <circle cx="512" cy="512" r="78" fill="#111620"/>
+  <circle cx="512" cy="512" r="54" fill="#f5f7fa"/>
+</svg>

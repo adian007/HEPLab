@@ -1,4 +1,5 @@
 #include "DetectorViewport3D.h"
+#include "DetectorModel.h"
 
 #include <QMatrix4x4>
 #include <QCryptographicHash>
@@ -40,8 +41,8 @@ QVector3D colorForTrack(const heplab::DisplayTrack& track, bool dimmed = false)
     const bool isElectron = std::abs(track.pdgId) == 11;
     QVector3D color;
     if (isMuon) {
-        if (track.chargeE < 0.0) color = QVector3D(0.38f, 0.82f, 1.0f);
-        else if (track.chargeE > 0.0) color = QVector3D(1.0f, 0.70f, 0.30f);
+        if (track.chargeE < 0.0) color = QVector3D(0.30f, 0.55f, 1.0f);
+        else if (track.chargeE > 0.0) color = QVector3D(1.0f, 0.42f, 0.42f);
         else color = QVector3D(0.60f, 0.90f, 0.58f);
     } else if (isElectron) {
         color = track.chargeE < 0.0 ? QVector3D(0.34f, 0.86f, 0.72f)
@@ -85,7 +86,9 @@ void DetectorViewport3D::setEvent(const heplab::EventData& event)
     sceneCenterM_ = calculateSceneCenterM();
     sceneRadiusM_ = calculateSceneRadiusM();
     targetM_ = sceneCenterM_;
-    distanceScale_ = 4.2f;
+    // With the detector drawn, start close enough to read it.
+    distanceScale_ = showsDetector()
+        ? std::clamp(static_cast<float>(34.0 / sceneRadiusM_), 1.2f, 4.2f) : 4.2f;
     rebuildScene();
     update();
 }
@@ -118,6 +121,163 @@ void DetectorViewport3D::setGeometryVisible(bool visible)
     geometryVisible_ = visible;
     rebuildScene();
     update();
+}
+
+bool DetectorViewport3D::showsDetector() const
+{
+    // A 7 m barrel around a bench-top event would hide it, so it needs long paths.
+    return detectorVisible_ && eventData_.valid && sceneRadiusM_ > 3.0;
+}
+
+void DetectorViewport3D::setDetectorVisible(bool visible)
+{
+    if (detectorVisible_ == visible) return;
+    detectorVisible_ = visible;
+    rebuildScene();
+    update();
+}
+
+int DetectorViewport3D::litCellCount() const
+{
+    return litCellCount_;
+}
+
+void DetectorViewport3D::loadDetector()
+{
+    const char* vertex = R"(
+#version 330 core
+layout(location = 0) in vec3 position;
+layout(location = 1) in vec3 normal;
+layout(location = 2) in vec3 color;
+layout(location = 3) in float glow;
+uniform mat4 mvp;
+out vec3 world;
+out vec3 surfaceNormal;
+out vec3 surfaceColor;
+out float emission;
+void main() {
+    world = position;
+    surfaceNormal = normal;
+    surfaceColor = color;
+    emission = glow;
+    gl_Position = mvp * vec4(position, 1.0);
+}
+)";
+    const char* fragment = R"(
+#version 330 core
+in vec3 world;
+in vec3 surfaceNormal;
+in vec3 surfaceColor;
+in float emission;
+uniform vec3 eye;
+uniform vec2 cutDirection;
+uniform float cutCosine;
+out vec4 fragColor;
+void main() {
+    // Hit cells and particle markers are never cut away.
+    if (emission < 0.5 && dot(normalize(world.xy + vec2(1e-6)), cutDirection) > cutCosine) discard;
+    vec3 view = normalize(eye - world);
+    vec3 normal = normalize(surfaceNormal);
+    if (dot(normal, view) < 0.0) normal = -normal;
+    vec3 key = normalize(view + vec3(0.25, -0.35, 0.8));
+    float diffuse = max(dot(normal, key), 0.0);
+    float gloss = pow(max(dot(reflect(-key, normal), view), 0.0), 28.0);
+    vec3 lit = surfaceColor * (0.28 + 0.72 * diffuse) + vec3(0.16 * gloss);
+    fragColor = vec4(mix(lit, surfaceColor * (0.8 + 0.2 * diffuse), emission), 1.0);
+}
+)";
+    detectorShader_ = std::make_unique<QOpenGLShaderProgram>(this);
+    detectorBuffer_ = std::make_unique<QOpenGLBuffer>(QOpenGLBuffer::VertexBuffer);
+    litBuffer_ = std::make_unique<QOpenGLBuffer>(QOpenGLBuffer::VertexBuffer);
+    if (!detectorShader_->addShaderFromSourceCode(QOpenGLShader::Vertex, vertex)
+        || !detectorShader_->addShaderFromSourceCode(QOpenGLShader::Fragment, fragment)
+        || !detectorShader_->link() || !detectorBuffer_->create() || !litBuffer_->create()) {
+        // The wireframe views still work without the solid model.
+        detectorShader_.reset();
+        return;
+    }
+    QVector<float> mesh;
+    int first = 0;
+    for (const auto& layer : heplab::detector::layers()) {
+        for (int cell = first; cell < first + layer.sectors * layer.slices; ++cell) {
+            // Alternate shades so neighbouring cells stay readable.
+            const bool odd = ((cell - first) / layer.slices + (cell - first) % layer.slices) % 2;
+            heplab::detector::appendCell(mesh, cell, layer.color * (odd ? 0.86f : 1.0f), 0.0f);
+        }
+        first += layer.sectors * layer.slices;
+    }
+    detectorVertices_ = mesh.size() / heplab::detector::kFloatsPerVertex;
+    detectorBuffer_->bind();
+    detectorBuffer_->allocate(mesh.constData(), mesh.size() * static_cast<int>(sizeof(float)));
+    detectorBuffer_->release();
+}
+
+// Cells crossed by the drawn part of each path, plus a marker at each moving tip.
+void DetectorViewport3D::rebuildHits()
+{
+    litVertices_ = 0;
+    litCellCount_ = 0;
+    if (!litBuffer_ || !litBuffer_->isCreated()) return;
+    QVector<float> mesh;
+    if (showsDetector() && trajectoriesVisible_) {
+        QSet<int> taken;
+        for (const auto& track : eventData_.tracks) {
+            if (track.positionsM.size() < 2) continue;
+            QVector<QVector3D> path;
+            path.reserve(track.positionsM.size());
+            for (const auto& point : track.positionsM) path << toVector(point);
+            const int tip = static_cast<int>(std::ceil(playback_ * (path.size() - 1)));
+            QSet<int> cells;
+            heplab::detector::collectCells(cells, path, tip);
+            const QVector3D color = colorForTrack(track);
+            for (const int cell : std::as_const(cells)) {
+                if (taken.contains(cell)) continue;
+                taken.insert(cell);
+                heplab::detector::appendCell(mesh, cell, color, 0.85f, 0.008);
+            }
+            if (playback_ < 1.0)
+                heplab::detector::appendSphere(mesh, path.at(tip), 0.16, QVector3D(1.0f, 1.0f, 1.0f));
+        }
+        litCellCount_ = taken.size();
+    }
+    litVertices_ = mesh.size() / heplab::detector::kFloatsPerVertex;
+    litBuffer_->bind();
+    litBuffer_->allocate(mesh.constData(), mesh.size() * static_cast<int>(sizeof(float)));
+    litBuffer_->release();
+}
+
+void DetectorViewport3D::drawDetector(const QMatrix4x4& mvp)
+{
+    if (!detectorShader_ || !showsDetector() || !detectorShader_->bind()) return;
+    constexpr float degrees = 3.14159265f / 180.0f;
+    const float azimuth = azimuthDegrees_ * degrees, elevation = elevationDegrees_ * degrees;
+    const float distance = static_cast<float>(sceneRadiusM_) * distanceScale_;
+    detectorShader_->setUniformValue("mvp", mvp);
+    detectorShader_->setUniformValue("eye", targetM_ + distance * QVector3D(
+        std::cos(elevation) * std::cos(azimuth), std::cos(elevation) * std::sin(azimuth),
+        std::sin(elevation)));
+    detectorShader_->setUniformValue("cutDirection", QVector2D(std::cos(azimuth), std::sin(azimuth)));
+    // Looking down the beam axis the cross-section is already visible: no cut.
+    detectorShader_->setUniformValue("cutCosine", std::abs(std::cos(elevation)) > 0.3f ? 0.34f : 2.0f);
+    constexpr int stride = heplab::detector::kFloatsPerVertex * sizeof(float);
+    const auto draw = [this](QOpenGLBuffer& buffer, int vertices) {
+        if (vertices == 0 || !buffer.bind()) return;
+        const int sizes[] = {3, 3, 3, 1};
+        std::size_t offset = 0;
+        for (int attribute = 0; attribute < 4; ++attribute) {
+            glEnableVertexAttribArray(attribute);
+            glVertexAttribPointer(attribute, sizes[attribute], GL_FLOAT, GL_FALSE, stride,
+                                  reinterpret_cast<void*>(offset));
+            offset += sizes[attribute] * sizeof(float);
+        }
+        glDrawArrays(GL_TRIANGLES, 0, vertices);
+        buffer.release();
+    };
+    draw(*detectorBuffer_, detectorVertices_);
+    draw(*litBuffer_, litVertices_);
+    glDisableVertexAttribArray(2);
+    glDisableVertexAttribArray(3);
+    detectorShader_->release();
 }
 
 void DetectorViewport3D::setMuonLayerVisible(MuonLayer layer, bool visible)
@@ -246,10 +406,8 @@ void DetectorViewport3D::drawMuonLayers(const QMatrix4x4& mvp)
     muonSurfaceShader_->setUniformValue("cutawayPlane", plane);
     glDisableVertexAttribArray(1);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    GLint stencilBits = 0;
-    glGetIntegerv(GL_STENCIL_BITS, &stencilBits);
-    const bool hasStencil = stencilBits > 0;
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+    const bool hasStencil = format().stencilBufferSize() > 0;
     if (hasStencil) {
         glStencilMask(0xff);
         glClearStencil(0);
@@ -291,6 +449,15 @@ void DetectorViewport3D::setTrajectoriesVisible(bool visible)
 {
     if (trajectoriesVisible_ == visible) return;
     trajectoriesVisible_ = visible;
+    rebuildScene();
+    update();
+}
+
+void DetectorViewport3D::setPlayback(double fraction)
+{
+    fraction = std::clamp(fraction, 0.0, 1.0);
+    if (playback_ == fraction) return;
+    playback_ = fraction;
     rebuildScene();
     update();
 }
@@ -597,9 +764,10 @@ void main() {
     const char* trackFragmentSource = R"(
 #version 330 core
 in vec3 trackColor;
+uniform float alpha;
 out vec4 fragColor;
 void main() {
-    fragColor = vec4(trackColor, 1.0);
+    fragColor = vec4(trackColor, alpha);
 }
 )";
     trackShader_ = std::make_unique<QOpenGLShaderProgram>(this);
@@ -625,6 +793,7 @@ void main() {
     glEnable(GL_MULTISAMPLE);
     glLineWidth(1.0f);
     loadMuonLayers();
+    loadDetector();
     sceneRadiusM_ = calculateSceneRadiusM();
     rebuildScene();
 }
@@ -677,8 +846,10 @@ void DetectorViewport3D::rebuildScene()
         const QVector3D gridColor(0.15f, 0.21f, 0.27f);
         for (int index = -5; index <= 5; ++index) {
             const float value = index * axisExtent / 5.0f;
-            appendLine({-axisExtent, value, 0.0f}, {axisExtent, value, 0.0f}, gridColor);
-            appendLine({value, -axisExtent, 0.0f}, {value, axisExtent, 0.0f}, gridColor);
+            // Under the solid detector the grid is a floor, not a plane cutting through it.
+            const float floorM = showsDetector() ? -6.6f : 0.0f;
+            appendLine({-axisExtent, value, floorM}, {axisExtent, value, floorM}, gridColor);
+            appendLine({value, -axisExtent, floorM}, {value, axisExtent, floorM}, gridColor);
         }
 
     }
@@ -746,12 +917,14 @@ void DetectorViewport3D::rebuildScene()
     const auto vertexCount = [&lines] { return static_cast<int>(lines.size() / 6); };
     trackVertexStart_ = vertexCount();
     const auto appendTrack = [&](const heplab::DisplayTrack& track, const QVector3D& color) {
-        for (int index = 1; index < track.positionsM.size(); ++index) {
+        const int shown = static_cast<int>(std::ceil(playback_ * (track.positionsM.size() - 1)));
+        for (int index = 1; index <= shown; ++index) {
             appendLine(toVector(track.positionsM.at(index - 1)),
                        toVector(track.positionsM.at(index)), color);
             ++segmentCount_;
         }
-        if (!crossingsVisible_) return;
+        // Crossing markers appear once the whole path is drawn.
+        if (!crossingsVisible_ || playback_ < 1.0) return;
         for (const heplab::PredictedCrossing& crossing : track.predictedCrossings) {
             appendCrossing(toVector(crossing.positionM));
         }
@@ -775,13 +948,18 @@ void DetectorViewport3D::rebuildScene()
     crossingBuffer_->allocate(crossings.isEmpty() ? nullptr : crossings.constData(),
                               crossings.size() * static_cast<int>(sizeof(float)));
     crossingBuffer_->release();
+    rebuildHits();
     vao_->release();
     if (!alreadyCurrent) doneCurrent();
 }
 
 void DetectorViewport3D::paintGL()
 {
-    glClearColor(0.063f, 0.094f, 0.125f, 1.0f);
+    glClearColor(0.055f, 0.063f, 0.075f, 1.0f);
+    // QPainter, used for the labels below, leaves depth testing off for the next frame.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_TRUE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     if (contextAvailable_ && initialized_ && shader_ && shader_->isLinked()
         && vao_ && lineBuffer_) {
@@ -789,6 +967,7 @@ void DetectorViewport3D::paintGL()
         vao_->bind();
         glEnableVertexAttribArray(0);
         drawMuonLayers(mvp);
+        drawDetector(mvp);
         shader_->bind();
         lineBuffer_->bind();
         glEnableVertexAttribArray(0);
@@ -805,7 +984,19 @@ void DetectorViewport3D::paintGL()
             trackShader_->setUniformValue("mvp", mvp);
             trackShader_->setUniformValue("viewportPixels",
                 QVector2D(width() * dpr, std::max(height(), 1) * dpr));
-            trackShader_->setUniformValue("trackWidth", 2.5f * dpr);
+            // X-ray pass: the parts of a path hidden inside the detector stay faintly visible.
+            if (showsDetector()) {
+                glDisable(GL_DEPTH_TEST);
+                glEnable(GL_BLEND);
+                glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+                trackShader_->setUniformValue("alpha", 0.3f);
+                trackShader_->setUniformValue("trackWidth", 2.0f * dpr);
+                glDrawArrays(GL_LINES, trackVertexStart_, totalVertices - trackVertexStart_);
+                glDisable(GL_BLEND);
+                glEnable(GL_DEPTH_TEST);
+            }
+            trackShader_->setUniformValue("alpha", 1.0f);
+            trackShader_->setUniformValue("trackWidth", 3.2f * dpr);
             glDrawArrays(GL_LINES, trackVertexStart_, selectedTrackVertexStart_ - trackVertexStart_);
             trackShader_->setUniformValue("trackWidth", 4.5f * dpr);
             glDrawArrays(GL_LINES, selectedTrackVertexStart_, totalVertices - selectedTrackVertexStart_);
@@ -906,7 +1097,8 @@ void DetectorViewport3D::paintGL()
                         painter.drawEllipse(*start, 5.0, 5.0);
                     }
                 }
-                const auto end = screenPoint(track.positionsM.last());
+                const int tip = static_cast<int>(std::ceil(playback_ * (track.positionsM.size() - 1)));
+                const auto end = screenPoint(track.positionsM.at(tip));
                 if (!end) continue;
                 const QVector3D rgb = colorForTrack(track);
                 const QColor color = QColor::fromRgbF(rgb.x(), rgb.y(), rgb.z());
@@ -935,7 +1127,7 @@ void DetectorViewport3D::paintGL()
                     QStringLiteral("Other q<0"), QStringLiteral("Other q>0")
                 };
                 const QList<QColor> legendColors = {
-                    QColor("#61D1FF"), QColor("#FFB34D"), QColor("#4D8FB3"), QColor("#C28557")
+                    QColor("#4C8DFF"), QColor("#FF6B6B"), QColor("#4D8FB3"), QColor("#C28557")
                 };
                 int lx = width() - 12;
                 for (int idx = legend.size() - 1; idx >= 0; --idx) {

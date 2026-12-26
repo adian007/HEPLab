@@ -1,5 +1,8 @@
 add_library(heplab_desktop_core
     src/Application.cpp
+    src/UiKit.cpp
+    src/DetectorModel.cpp
+    src/FieldLab.cpp
     src/MainWindow.cpp
     src/ResearchCatalogs.cpp
     src/WorkerClient.cpp
@@ -31,6 +34,24 @@ add_executable(HEPLabWorkbench
 )
 
 target_link_libraries(HEPLabWorkbench PRIVATE heplab_desktop_core)
+
+# Link the same static Rust adapter shipped to mobile, without a runtime DLL.
+find_program(CARGO_EXECUTABLE cargo REQUIRED)
+set(PORTABLE_DIR "${CMAKE_SOURCE_DIR}/kernels/portable")
+set(PORTABLE_LIB "${PORTABLE_DIR}/target/release/${CMAKE_STATIC_LIBRARY_PREFIX}heplab_portable${CMAKE_STATIC_LIBRARY_SUFFIX}")
+add_custom_target(heplab_portable_build
+    COMMAND "${CARGO_EXECUTABLE}" build --locked --release
+            --manifest-path "${PORTABLE_DIR}/Cargo.toml" --target-dir "${PORTABLE_DIR}/target"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    BYPRODUCTS "${PORTABLE_LIB}"
+    VERBATIM)
+add_dependencies(heplab_desktop_core heplab_portable_build)
+target_link_libraries(heplab_desktop_core PUBLIC "${PORTABLE_LIB}")
+if(WIN32)
+    target_link_libraries(heplab_desktop_core PUBLIC ws2_32 userenv ntdll bcrypt)
+else()
+    target_link_libraries(heplab_desktop_core PUBLIC ${CMAKE_DL_LIBS})
+endif()
 
 if(HEPLAB_BUILD_TESTS)
     find_program(HEPLAB_UV_EXECUTABLE
@@ -64,7 +85,8 @@ if(HEPLAB_BUILD_TESTS)
     add_test(NAME heplab_3d_viewport COMMAND heplab_desktop_tests threeDViewportPopulatesSwitchesAndClearsEvents)
     add_test(NAME heplab_3d_camera COMMAND heplab_desktop_tests cameraOrbitZoomPanAndReset)
     add_test(NAME heplab_view_selection_sync COMMAND heplab_desktop_tests selectionAndEventSwitchingStaySynchronized)
-    add_test(NAME heplab_scientific_plot COMMAND heplab_desktop_tests scientificPlotUsesOnlyArtifactNumericalValues)
+    add_test(NAME heplab_scientific_plot COMMAND heplab_desktop_tests scientificPlotUsesOnlyArtifactNumericalValues normalizedEventErrors magneticLabRecomputes)
+    add_test(NAME heplab_replay_and_preview COMMAND heplab_desktop_tests replayPreviewAndHeaderStayConsistent)
     add_test(NAME heplab_cms_catalog COMMAND heplab_desktop_tests cmsCatalogIsManifestBackedAndNotPhysicsValidated)
     add_test(NAME heplab_worker_success COMMAND heplab_desktop_tests workerHandshakeRejectsInvalidConfigAndCompletesAnalyticRun)
     add_test(NAME heplab_worker_cancellation COMMAND heplab_desktop_tests workerCancellationDoesNotPublishCompletedRun)
@@ -82,6 +104,7 @@ if(HEPLAB_BUILD_TESTS)
         heplab_3d_camera
         heplab_view_selection_sync
         heplab_scientific_plot
+        heplab_replay_and_preview
         heplab_cms_catalog
         heplab_worker_success
         heplab_worker_cancellation

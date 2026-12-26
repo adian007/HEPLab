@@ -21,6 +21,7 @@ public:
     void setGeometryVisible(bool visible);
     void setGridVisible(bool visible);
     void setCrossingsVisible(bool visible);
+    void setPlayback(double fraction);
     void setTrajectoriesVisible(bool visible);
     void fitView();
 
@@ -48,6 +49,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    double playback_ = 1.0;
     Projection projection_;
     heplab::EventData eventData_;
     QString emptyMessage_ = "Run a simulation to load a particle event.";

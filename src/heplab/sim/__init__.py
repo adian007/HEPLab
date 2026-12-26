@@ -34,7 +34,12 @@ def toy_smear(
     efficiency: float = 1.0,
     seed: int = 0,
 ) -> list[dict]:
-    """Apply explicitly approximate Gaussian pT smearing and object efficiency."""
+    """Apply educational-lognormal-v1 and independent Bernoulli efficiency.
+
+    Multiply pT by exp(sigma Z - sigma²/2) for a standard normal Z. The
+    multiplier has unit mean and coefficient of variation relative_pt_resolution.
+    Zero pT stays zero. This object-level model has no detector calibration.
+    """
     if (
         not math.isfinite(relative_pt_resolution)
         or not math.isfinite(efficiency)
@@ -78,6 +83,9 @@ def toy_smear(
         event["EventInfo"] = {**source.get("EventInfo", {}), "is_data": False}
         event["Simulation"] = {
             "model": "educational-lognormal-v1",
+            "pt_response": "mean-preserving lognormal multiplier",
+            "relative_pt_resolution": relative_pt_resolution,
+            "efficiency": efficiency,
             "seed": seed,
             "validation": "unvalidated",
         }

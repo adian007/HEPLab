@@ -27,6 +27,7 @@ nav:
   - Product and architecture:
       - Charter: engineering/00-charter.md
       - Architecture: engineering/01-architecture.md
+      - Paper architecture diagrams: engineering/paper-architecture.md
       - Data supply: engineering/02-data-supply.md
       - Event contracts: engineering/03-event-contracts.md
   - Physics engine:

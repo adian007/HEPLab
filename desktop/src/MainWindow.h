@@ -27,6 +27,8 @@ class QTableWidget;
 
 class WorkerClient;
 class QProgressBar;
+class QSlider;
+class QVBoxLayout;
 
 namespace heplab {
 
@@ -43,8 +45,14 @@ public:
 public slots:
     void setInspectorEvent(const QJsonObject& event);
 
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
-    void buildCommandBar();
+    void buildHeader(QVBoxLayout* column);
+    void setEngineState(const QString& state, const QString& text);
+    void stopReplay();
+    void layoutHeader();
     void buildStatusBar();
     QString findRepositoryRoot() const;
     void buildHomePage(QWidget* page);
@@ -57,6 +65,7 @@ private:
     void saveActiveProject();
     QJsonObject simulationConfig() const;
     int completedEventCount() const;
+    void requestInspectorEvent(int index);
     void refreshRunHistory();
     void buildEventInspectorPage(QWidget* page);
     void buildRunsPage(QWidget* page);
@@ -77,6 +86,16 @@ private:
     void handleWorkerHandshake(const QJsonObject& handshake);
 
     QStackedWidget* pages_ = nullptr;
+    QLabel* workerPill_ = nullptr;
+    QPushButton* headerSearch_ = nullptr;
+    QPushButton* headerRun_ = nullptr;
+    QAction* runAction_ = nullptr;
+    QPushButton* replayButton_ = nullptr;
+    QSlider* replaySlider_ = nullptr;
+    QTimer* replayTimer_ = nullptr;
+    QLabel* projectCount_ = nullptr;
+    QLabel* runCount_ = nullptr;
+    QLabel* completedCount_ = nullptr;
     QListWidget* navigation_ = nullptr;
     QLabel* activeProjectLabel_ = nullptr;
     QTextBrowser* validationSummary_ = nullptr;

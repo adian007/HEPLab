@@ -79,12 +79,19 @@ def fetch(url: str, encoding: str = "identity") -> tuple[str, bytes]:
 def check(base: str, asset_sources: dict[str, str]) -> tuple[int, int]:
     assets = {
         "/assets/z-boson-demo.json",
+        "/assets/z-events-v1.json",
+        "/js/z-analysis.mjs",
+        "/js/z-export.mjs",
+        "/js/z-inspector.mjs",
         "/examples/analytic-muon-pair-result-v1.json",
         "/examples/z-boson-preset.json",
     }
     _, index_body = fetch(base + "/search-index.json")
     search_index = json.loads(index_body)
-    routes = tuple(dict.fromkeys(["/", *(page["url"] for page in search_index)]))
+    mime, engine = fetch(base + "/engine/field-v1.wasm")
+    if mime != "application/wasm" or not engine.startswith(b"\x00asm"):
+        raise AssertionError("missing field laboratory WebAssembly engine")
+    routes = tuple(dict.fromkeys(["/", "/field-lab/", *(page["url"] for page in search_index)]))
     pages: dict[str, AssetReferences] = {}
     local_links: set[str] = set()
     for route in routes:
@@ -129,6 +136,8 @@ def check(base: str, asset_sources: dict[str, str]) -> tuple[int, int]:
         "/js/theme-init.js",
         "/js/site.js",
         "/js/zlab.js",
+        "/js/field.js",
+        "/css/field.css",
         "/js/gallery.js",
         "/vendor/bootstrap/5.3.8/bootstrap.min.css",
         "/vendor/bootstrap/5.3.8/bootstrap.bundle.min.js",
@@ -146,6 +155,7 @@ def check(base: str, asset_sources: dict[str, str]) -> tuple[int, int]:
     mime_types = {
         ".css": {"text/css"},
         ".js": {"text/javascript", "application/javascript"},
+        ".mjs": {"text/javascript", "application/javascript"},
         ".png": {"image/png"},
         ".svg": {"image/svg+xml"},
         ".json": {"application/json"},

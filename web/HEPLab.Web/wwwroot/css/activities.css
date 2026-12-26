@@ -260,3 +260,11 @@
   .zgallery-grid { grid-template-columns: 1fr; }
   .zgallery-toolbar button { min-height: 2.75rem; }
 }
+#live-spectrum { cursor: crosshair; }
+.z-tools { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-block: 1rem; }
+.z-tools label { flex: 1 1 10rem; min-width: 0; font-size: .85rem; }
+.z-tools select { margin-top: .35rem; font-variant-numeric: tabular-nums; }
+#z-inspector { border-block: 1px solid var(--line); margin-block: 1rem; }
+#z-pair { font: .84rem var(--font-mono); white-space: nowrap; }
+#z-pair caption { color: var(--muted); font-family: var(--font-body); }
+#live-z button:disabled { opacity: .55; }

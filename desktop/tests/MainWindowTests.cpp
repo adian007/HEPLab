@@ -2,8 +2,10 @@
 #include "WorkerClient.h"
 #include "ProjectStore.h"
 #include "EventProjectionWidget.h"
+#include "DetectorModel.h"
 #include "DetectorViewport3D.h"
 #include "ScientificPlotWidget.h"
+#include "UiKit.h"
 
 #include <QApplication>
 #include <QAction>
@@ -26,8 +28,11 @@
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSpinBox>
+#include <QDoubleSpinBox>
+#include <QLabel>
 #include <QTabWidget>
 #include <QSignalSpy>
+#include <QSlider>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QTemporaryDir>
@@ -665,6 +670,165 @@ private slots:
         QVERIFY(properties->toPlainText().contains("91.2"));
     }
 
+    void replayPreviewAndHeaderStayConsistent()
+    {
+        QTemporaryDir project;
+        heplab::MainWindow window(nullptr, project.path());
+        window.resize(1280, 820);
+        window.show();
+        auto* navigation = window.findChild<QListWidget*>("mainNavigation");
+        auto* view = window.findChild<DetectorViewport3D*>("eventViewport3D");
+        auto* replay = window.findChild<QSlider*>("replaySlider");
+        auto* play = window.findChild<QPushButton*>("replayButton");
+        auto* title = window.findChild<QLabel*>("pageTitle");
+        auto* headerRun = window.findChild<QPushButton*>("headerRun");
+        auto* run = window.findChild<QPushButton*>("runExperiment");
+        QVERIFY(navigation && view && replay && play && title && headerRun && run);
+
+        navigation->setCurrentRow(2);
+        QCOMPARE(title->text(), QString("Event Inspector"));
+        window.setInspectorEvent(analyticFixture());
+        QTRY_VERIFY_WITH_TIMEOUT(view->openGLAvailable(), 8000);
+        QCOMPARE(view->visibleSegmentCount(), 652);
+        // Cells light up only where the drawn part of a path passes.
+        const int crossed = view->litCellCount();
+        QVERIFY(crossed > 0);
+        // The paths leave the barrel before half way, so compare an early point.
+        replay->setValue(100);
+        QVERIFY(view->litCellCount() > 0 && view->litCellCount() < crossed);
+        view->setDetectorVisible(false);
+        QCOMPARE(view->litCellCount(), 0);
+        view->setDetectorVisible(true);
+        replay->setValue(500);
+        namespace model = heplab::detector;
+        QCOMPARE(model::cellAt({0.0f, 0.0f, 0.0f}), -1);
+        QVERIFY(model::cellAt({1.5f, 0.1f, 0.1f}) >= 0);
+        QCOMPARE(model::cellAt({9.0f, 0.0f, 0.0f}), -1);
+        QVector<float> mesh;
+        model::appendCell(mesh, model::cellCount() - 1, {1, 1, 1}, 0.0f);
+        QCOMPARE(mesh.size(), 36 * model::kFloatsPerVertex);
+        QCOMPARE(view->visibleSegmentCount(), 326);
+        replay->setValue(0);
+        QCOMPARE(view->visibleSegmentCount(), 0);
+        play->click();
+        QTRY_COMPARE_WITH_TIMEOUT(replay->value(), replay->maximum(), 10000);
+        QCOMPARE(view->visibleSegmentCount(), 652);
+        replay->setValue(100);
+        window.setInspectorEvent(analyticFixture());
+        QCOMPARE(replay->value(), replay->maximum());
+
+        // The header button follows the simulation page's run button.
+        QVERIFY(!headerRun->isEnabled());
+        run->setEnabled(true);
+        QVERIFY(headerRun->isEnabled());
+        run->setEnabled(false);
+        QVERIFY(!headerRun->isEnabled());
+
+        heplab::ui::BendPreview preview;
+        preview.setParameters(1.0, 2.0);
+        QVERIFY(std::abs(preview.radiusM() - 1.667820) < 1e-5);
+        preview.setParameters(1.0, 0.0);
+        QVERIFY(std::isinf(preview.radiusM()));
+        QVERIFY(preview.summary().contains("straight"));
+
+        const auto capturePath = qEnvironmentVariable("HEPLAB_WORKSPACE_CAPTURES");
+        if (capturePath.isEmpty()) return;
+        QVERIFY(QDir().mkpath(capturePath));
+        const QDir captures(capturePath);
+        replay->setValue(replay->maximum());
+        QTest::qWait(200);
+        QVERIFY(window.grab().save(captures.filePath("replay-full.png")));
+        for (int index : {0, 1, 2}) {
+            navigation->setCurrentRow(index);
+            window.resize(1024, 720);
+            QTest::qWait(100);
+            QVERIFY(window.grab().save(captures.filePath(QString("small-%1.png").arg(index))));
+        }
+        window.resize(1280, 820);
+        for (auto* action : window.findChildren<QAction*>())
+            if (action->text() == "Dark theme") action->trigger();
+        for (int index : {0, 1}) {
+            navigation->setCurrentRow(index);
+            QTest::qWait(100);
+            QVERIFY(window.grab().save(captures.filePath(QString("light-%1.png").arg(index))));
+        }
+        for (auto* action : window.findChildren<QAction*>())
+            if (action->text() == "Dark theme") action->trigger();
+    }
+
+    void magneticLabRecomputes()
+    {
+        QTemporaryDir project;
+        heplab::MainWindow window(nullptr, project.path());
+        auto* action = window.findChild<QAction*>("openFieldLab");
+        QVERIFY(action);
+        action->trigger();
+        auto* field = window.findChild<QDoubleSpinBox*>("labBz");
+        auto* result = window.findChild<QLabel*>("labResult");
+        QVERIFY(field && result);
+        QVERIFY(result->text().contains("1.66782 m"));
+        field->setValue(0);
+        QVERIFY(result->text().contains("straight"));
+    }
+
+    void normalizedEventErrors()
+    {
+        ScientificPlotWidget plot;
+        plot.setBinCount(2);
+        plot.setObservable(ScientificPlotWidget::Observable::MuonPt);
+        QVERIFY(plot.setAxisRange(0, 2));
+        auto point = [](int event, double pt, double weight = 1) {
+            return QJsonObject{{"event", event}, {"pt_gev", pt}, {"weight", weight}};
+        };
+        auto load = [&](QJsonArray points, bool weighted = true) {
+            plot.setResult({{"analysis", QJsonObject{{"samples", points},
+                {"kind", weighted ? "collision" : "analytic"}}}});
+            return plot.binRows();
+        };
+        auto rows = load({});
+        QVERIFY(!plot.normalizationAvailable());
+        QVERIFY(std::isnan(rows[0].normalizedUncertainty));
+        rows = load({point(1, 0.5), point(2, 0.5), point(1, 3)});
+        QCOMPARE(rows[0].normalizedUncertainty, 0.);
+        QCOMPARE(plot.overflowCount(), 1);
+        rows = load({point(1, 0.5), point(2, 1.5)}, false);
+        QCOMPARE(rows[0].normalizedUncertainty, std::sqrt(0.125));
+        rows = load({point(1, 0.5, 2), point(2, 1.5)});
+        QCOMPARE(rows[0].normalizedUncertainty, std::sqrt(8.) / 9);
+        QCOMPARE(plot.binsCsv().split('\n').at(2).split(',').at(5).toDouble(),
+                 rows[0].normalizedUncertainty);
+        rows = load({point(1, 0.5), point(1, 1.5)});
+        QCOMPARE(rows[0].normalizedUncertainty, 0.);
+        QCOMPARE(rows[1].cumulativeUncertainty, 2.);
+        rows = load({point(1, 0.5), point(1, 0.5), point(1, 1.5), point(2, 1.5)});
+        QCOMPARE(plot.eventIndices(0), QVector<qint64>{1});
+        QCOMPARE(plot.eventIndices(1), (QVector<qint64>{1, 2}));
+        plot.resize(800, 400);
+        QSignalSpy activated(&plot, &ScientificPlotWidget::binActivated);
+        QTest::mouseClick(&plot, Qt::LeftButton, Qt::NoModifier, QPoint(610, 120));
+        QCOMPARE(activated.count(), 1);
+        QCOMPARE(activated.first().at(0).toInt(), 1);
+        QCOMPARE(rows[0].uncertainty, 2.);
+        QCOMPARE(rows[1].cumulative, 4.);
+        QCOMPARE(rows[1].cumulativeUncertainty, std::sqrt(10.));
+        QCOMPARE(rows[0].normalizedUncertainty, std::sqrt(2.) / 8);
+        rows = load({point(1, 0.5, 2), point(2, 1.5, -1)});
+        QCOMPARE(rows[1].normalized, -1.);
+        QCOMPARE(rows[1].normalizedUncertainty, std::sqrt(8.));
+        for (double negative : {-1., -2.}) {
+            rows = load({point(1, 0.5), point(2, 1.5, negative)});
+            QVERIFY(!plot.normalizationAvailable());
+            QVERIFY(plot.binsCsv().contains("0,1,1,1,,,1,1"));
+        }
+        load({point(1, 0.5, 1e308), point(2, 1.5, 1e308)});
+        QVERIFY(!plot.normalizationAvailable());
+        load({point(0, 2.), point(3, 3.), point(1, -1.)});
+        QVERIFY(plot.eventIndices(0).isEmpty());
+        QCOMPARE(plot.eventIndices(1), QVector<qint64>{0});
+        load({});
+        QVERIFY(plot.eventIndices(1).isEmpty());
+    }
+
     void scientificPlotUsesOnlyArtifactNumericalValues()
     {
         QJsonObject result;
@@ -672,6 +836,7 @@ private slots:
         QJsonArray pairs;
         QJsonObject pair;
         pair["truth_mass_gev"] = 90.0;
+        pair["event"] = 0;
         pairs.append(pair);
         analysis["pairs"] = pairs;
         QJsonArray samples;
@@ -712,6 +877,20 @@ private slots:
         QVERIFY(graphMode != nullptr);
         QCOMPARE(graphMode->count(), 4);
         QCOMPARE(binTable->rowCount(), 24);
+        auto* members = window.findChild<QComboBox*>("runBinEvents");
+        auto* linked = window.findChild<ScientificPlotWidget*>();
+        QVERIFY(members && linked);
+        linked->setObservable(ScientificPlotWidget::Observable::InvariantMass);
+        linked->setResult(result);
+        int row = 0;
+        while (row < 24 && linked->eventIndices(row).isEmpty()) ++row;
+        QVERIFY(row < 24);
+        linked->binActivated(row);
+        QCOMPARE(binTable->currentRow(), row);
+        QCOMPARE(members->count(), 1);
+        QCOMPARE(members->currentData().toInt(), 0);
+        linked->setResult(QJsonObject{});
+        QCOMPARE(members->count(), 0);
     }
 
     void cmsCatalogIsManifestBackedAndNotPhysicsValidated()

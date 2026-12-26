@@ -24,7 +24,7 @@
   urlcolor=blue!50!black,
   citecolor=blue!40!black,
   pdftitle={HEPLab Project Documentation},
-  pdfauthor={HEPLab Project}
+  pdfauthor={Adian Jaupi}
 }
 \urlstyle{tt}
 \setlist{itemsep=2pt,topsep=4pt}
@@ -51,7 +51,7 @@
 \setlength{\headheight}{14pt}
 
 \title{\textbf{HEPLab}\\[4pt]\large Charged-particle transport and dimuon analysis}
-\author{HEPLab Project}
+\author{Adian Jaupi}
 \date{December 2026}
 
 \begin{document}
@@ -239,6 +239,13 @@ analysis and application services; Rust provides selected numerical kernels;
 C++ and Qt are being used for the native desktop rebuild; and external
 generator and detector packages provide a separate fast-simulation route.
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.43\textheight,keepaspectratio]{docs/assets/paper-architecture-1.pdf}
+  \caption{System architecture. Solid arrows show runtime or data dependencies. Dashed arrows show publication and verification.}
+  \label{fig:architecture-system}
+\end{figure}
+
 \begin{center}
 \small
 \setlength{\tabcolsep}{5pt}
@@ -258,9 +265,8 @@ PYTHIA8 and DELPHES &
 External event generation and fast detector simulation. &
 Card- and process-specific; overall physics validation is incomplete. \\
 Native desktop &
-C++20 and Qt 6 Workbench rebuild with a native application shell. &
-Work in progress; the shell is not yet fully integrated with all scientific
-services or release targets. \\
+C++20 and Qt 6 Windows Workbench with a packaged Python worker. &
+Supported operations are exposed through a fixed worker interface. \\
 ASP.NET Core site &
 Public project guide and educational website, using Razor Pages and .NET 10. &
 Separate from the local scientific workbench. \\
@@ -303,23 +309,53 @@ interpreted with their accompanying provenance. \\
 \bottomrule
 \end{longtable}
 
-\subsection{Typical data flow}
+\subsection{Windows desktop and worker protocol}
 
-\begin{center}
-\fbox{\parbox{0.92\textwidth}{\centering
-Dataset manifest or simulation configuration
-$\rightarrow$ verified input and provenance
-$\rightarrow$ reader and event contract
-$\rightarrow$ selection and analysis
-$\rightarrow$ histogram, fit, or event view
-$\rightarrow$ saved result and evidence status}}
-\end{center}
+The native Workbench places user interaction and rendering in Qt Widgets.
+Dedicated widgets render event projections, the OpenGL detector view, and
+scientific plots. \path{desktop/src/ProjectStore.cpp} persists the project index,
+configuration and associated run IDs using Qt's replace-on-commit file writes.
+The view reads result objects produced by the worker and keeps the result and
+its provenance available for subsequent inspection.
 
-The same high-level analysis concepts can be applied to different event
-sources, but shared field names do not guarantee that the source objects have
-equivalent meanings. For example, an isolation value or trigger decision must
-retain its definition and availability. Incompatible inputs should be rejected
-or handled through an explicitly reviewed mapping.
+\path{desktop/src/WorkerClient.cpp} launches the bundled Python worker using
+\texttt{QProcess}. Requests and replies use newline-delimited JSON over standard
+input and output, with request IDs, named operations, and bounded wait times.
+The worker dispatches through \path{src/heplab/desktop/worker.py} and the
+operation registry. Its separate process gives the Qt client an explicit failure
+boundary. Scientific execution follows the operation's Python path or an
+available native kernel. The loopback FastAPI application is another local
+entry point and persists its own workbench job state in SQLite.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.43\textheight,keepaspectratio]{docs/assets/paper-architecture-2.pdf}
+  \caption{Windows desktop stack and the JSON Lines process boundary.}
+  \label{fig:architecture-desktop}
+\end{figure}
+
+\subsection{Public website and handbook}
+
+The public site uses ASP.NET Core 10 Razor Pages. In \path{web/HEPLab.Web/},
+the content service (\texttt{SiteContentService}) uses Markdig to render repository
+content and builds navigation, heading and search data. The experiment preview
+service reads bundled example JSON. The detector client projects the supplied
+three-dimensional geometry and event coordinates onto an HTML Canvas 2D
+surface. Visitors browse precomputed experiments and download selected inputs
+or results. Scientific computation runs through the local entry points in
+Figure~\ref{fig:architecture-system}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.35\textheight,keepaspectratio]{docs/assets/paper-architecture-3.pdf}
+  \caption{Public website request, content and event-preview paths.}
+  \label{fig:architecture-web}
+\end{figure}
+
+Figure~\ref{fig:architecture-web} shows these publishing and viewing paths.
+The MkDocs handbook is built independently from the public website. The
+editable Mermaid source and figure rebuild command are under
+\path{docs/engineering/paper-architecture.md}.
 
 \section{Data and analysis methods}
 
@@ -332,19 +368,51 @@ structures. The proposed event schema v2 is a target for a versioned
 migration; it should not be described as the schema used by every existing
 artifact.
 
-The CMS data path uses dataset manifests, file identities, source entry ranges,
-and certified-luminosity information where configured. NanoAOD is read in
-chunks so that processing need not hold an entire large dataset in memory.
-Cached event content and the analysis configuration should remain associated
-with the exact input and selection used.
+The CMS path works with dataset manifests and half-open source-entry ranges
+\([i_0,i_1)\). When acquiring a pinned file, HEPLab can compare its size and
+Adler-32 checksum with the manifest. The selected branches of the NanoAOD
+\texttt{Events} tree are read in chunks using Uproot and Awkward. Normalized
+events carry source identities and the available object and trigger semantics.
+The raw cache can reuse the same chunks across certification policies because
+certification is applied after cache lookup. The cache key includes the source
+and branch plan. Per-key locking and staged publication protect cache entries
+against concurrent writers and interrupted writes. Figure~\ref{fig:architecture-data}
+shows how the normalized event stream feeds selection and inference.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.37\textheight,keepaspectratio]{docs/assets/paper-architecture-4.pdf}
+  \caption{Recorded NanoAOD data flow from pinned input to a fit or reference comparison.}
+  \label{fig:architecture-data}
+\end{figure}
 
 \subsection{Analysis and statistics}
 
-The dimuon workflow covers candidate selection, mass calculation, weighted
-histograms or cutflows where configured, and fit operations using the available
-CPU statistics stack, including SciPy and iminuit. The interpretation of a fit
-depends on its range, background and signal model, normalization, candidate
-policy, and uncertainty treatment.
+For an accepted muon with reconstructed \(p_T,\eta,\phi\), the analysis uses
+\(p_x=p_T\cos\phi\), \(p_y=p_T\sin\phi\), \(p_z=p_T\sinh\eta\) and
+\(E=\sqrt{m_\mu^2+p_T^2\cosh^2\eta}\) in natural units. The pair mass is
+\[
+ m_{\mu\mu}=\sqrt{(E_1+E_2)^2-\lVert\mathbf p_1+\mathbf p_2\rVert^2}.
+\]
+Measurement mode ranks opposite-charge candidates by \(p_{T,1}+p_{T,2}\),
+breaks ties by the original object order, and only then applies the mass
+window. The ordering removes an explicit preference for a target mass.
+Trigger, reconstruction and acceptance can still shape the spectrum.
+
+The histogram keeps signed sums of weights and squared weights. If multiple
+candidates contribute from event \(e\) to bin \(b\), define their total
+contribution as \(W_{eb}=\sum_{i\in(e,b)}w_i\). The event-level variance
+estimate for that bin is \(\sum_e W_{eb}^2\). Candidates from the same event
+can also populate different bins, which requires off-diagonal event covariance
+for a shape test. The closure implementation rejects clustered inputs when
+that covariance is unavailable. For supported independent-bin inputs, it
+propagates covariance through the normalization \(f_b=y_b/S\), where
+\(S=\sum_j y_j\), using
+\[
+ J_{bj}=\frac{\delta_{bj}-f_b}{S},\qquad C_f=J C_y J^{\mathsf T}.
+\]
+The constraint \(\sum_b f_b=1\) removes one degree of freedom. Reported
+statistical comparisons state which covariance terms they include.
 
 A simulated sample's normalization is tied to its cross section, integrated
 luminosity, filter efficiency, and generator-weight convention. Negative
@@ -369,6 +437,51 @@ correction payloads, random state, runtime details, and output identity in a
 fully preserved bundle.
 
 \section{Scientific models and evidence}
+
+\subsection{Charged-particle transport and detector response}
+
+With path length \(s\) in metres, momentum in GeV/\(c\), and charge \(q\)
+in elementary-charge units, the magnetic-only equations integrated by the
+workbench are
+\[
+ \frac{\mathrm d\mathbf x}{\mathrm ds}=\widehat{\mathbf p},\qquad
+ \frac{\mathrm d\mathbf p}{\mathrm ds}=
+ kq\,\widehat{\mathbf p}\times\mathbf B(\mathbf x),\qquad
+ k=0.299792458\,\frac{\mathrm{GeV}/c}{\mathrm T\,\mathrm m}.
+\]
+In a constant axial field the transverse radius is \(p_T/(k|qB_z|)\).
+The ideal transport computes the helix and its forward intersections with
+specified cylinders and disks. The bounded tracker-field route evaluates
+the field at four stage positions per classical RK4 step. Its nominal step
+is restricted to 1--10 mm and can be reduced by a curvature limit or near a
+domain boundary. The implementation monitors momentum-norm drift before
+its corrective renormalization. Comparing RK4 with SciPy's DOP853 solver
+under the same field isolates integration differences. The separate
+field-reference comparison addresses the field representation itself.
+
+The educational material model treats a homogeneous slab as a continuous
+mean-loss step and applies a projected Gaussian scattering core using the
+Highland approximation in its stated thickness regime. The stopping-power
+table determines the mean energy loss. Digitization is a separate map from
+the modeled deposit to an illustrative electronics response. Random draws
+are addressed by seed, event, object and stage so that changes to an
+unrelated stage need not shift the earlier draws. The optional PyO3 route
+exposes selected Rust kernels and can combine steps within one call across
+the Python/native boundary.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{docs/assets/paper-architecture-5.pdf}
+  \caption{Analytic transport and its numerical checks, alongside the optional card-driven PYTHIA8--DELPHES chain.}
+  \label{fig:architecture-physics}
+\end{figure}
+
+PYTHIA8 generates particle-level events for a specified process. DELPHES
+applies card-based detector response and writes reconstructed-like collections
+to ROOT. The Python adapter records the selected cards, seed and runtime
+inputs for replay. Detector-card response, a simplified analytic trajectory,
+and the reconstructed objects in CMS NanoAOD therefore enter the project with
+different provenance and physical assumptions.
 
 \subsection{Model domains}
 
@@ -494,12 +607,11 @@ in a compact ROOT projection.
 
 \subsection{Frozen and separate-file CMS comparisons}
 
-For four-momenta \(p_1\) and \(p_2\), the invariant mass is
-\(m_{\mu\mu}^2=(p_1+p_2)^2\) in natural units. Measurement mode ranks
-opposite-charge pairs by scalar \(p_T\) sum before applying the mass
-window, with ties broken by original object order. This avoids a direct
-preference for a candidate whose mass already lies near a resonance target.
-Trigger and offline acceptance can still shape the resulting spectrum.
+The frozen regression uses a single-window likelihood. Within the declared
+mass window, its probability density is a mixture of a truncated Gaussian
+signal and a normalized exponential continuum. Optimizer starting values and
+mean bounds matter when a window contains a weak peak, a neighboring tail,
+or a large background contribution.
 
 The frozen result uses an event-disjoint split within one file. Its
 \(\Upsilon(2S)\) held-out mean is \(9.974000\,\mathrm{GeV}\). The
@@ -534,7 +646,11 @@ State & Legacy fit & Binned fit & Joint mean & Residual \\
 \end{center}
 
 The joint fit uses three Gaussian peaks with separately fitted means and
-a common width, plus an exponential background. The baseline uses a binned
+a common width, plus an exponential background. For bin \(b\), it obtains the
+expected count \(\lambda_b\) by integrating these components over the bin
+edges, then minimizes the Poisson negative log-likelihood
+\(\sum_b[\lambda_b-n_b\log\lambda_b]\) up to a data-only constant. The
+shared width limits the flexibility of the overlapping peaks. The baseline uses a binned
 single-peak likelihood in each original window. Both single-window
 \(\Upsilon(3S)\) means reached the lower mean bound. In the joint fit this
 state missed the \(30\,\mathrm{MeV}\) diagnostic tolerance by

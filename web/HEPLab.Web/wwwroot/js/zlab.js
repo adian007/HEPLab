@@ -59,17 +59,31 @@
   };
   const makeFeedback = () => el("div", { class: "zlab-feedback", hidden: true, "aria-live": "polite" });
 
-  function draw(canvas, demo) {
+  function draw(canvas, demo, selectedBin = -1) {
     const context = canvas.getContext("2d");
     const width = canvas.clientWidth || 640, height = canvas.clientHeight || 210, ratio = devicePixelRatio || 1;
     canvas.width = width * ratio; canvas.height = height * ratio; context.scale(ratio, ratio);
-    const counts = demo.histogram.counts, max = Math.max(...counts) * 1.1, left = 35, bottom = 26;
+    const counts = demo.histogram.counts, max = Math.max(1, ...counts) * 1.1, left = 35, bottom = 26;
     const style = getComputedStyle(root);
     context.strokeStyle = style.getPropertyValue("--sl-color-hairline"); context.fillStyle = style.getPropertyValue("--sl-color-gray-3"); context.font = "11px system-ui";
     for (let i = 0; i <= 4; i++) { const y = 8 + (height - bottom - 8) * i / 4; context.beginPath(); context.moveTo(left, y); context.lineTo(width - 8, y); context.stroke(); }
-    counts.forEach((count, i) => { const x = left + (width - left - 8) * i / counts.length; const bar = (height - bottom - 8) * count / max; const edge = demo.histogram.edges[i]; context.fillStyle = edge > 86 && edge < 96 ? style.getPropertyValue("--sl-color-accent") : style.getPropertyValue("--sl-color-gray-4"); context.fillRect(x, height - bottom - bar, (width - left - 8) / counts.length - 1, bar); });
+    counts.forEach((count, i) => { const x = left + (width - left - 8) * i / counts.length; const bar = (height - bottom - 8) * count / max; const edge = demo.histogram.edges[i]; context.fillStyle = i === selectedBin ? style.getPropertyValue("--amber") : edge > 86 && edge < 96 ? style.getPropertyValue("--sl-color-accent") : style.getPropertyValue("--sl-color-gray-4"); context.fillRect(x, height - bottom - bar, (width - left - 8) / counts.length - 1, bar); });
     for (let value = 40; value <= 140; value += 20) { const x = left + (width - left - 8) * (value - 40) / 100; context.fillStyle = style.getPropertyValue("--sl-color-gray-3"); context.fillText(`${value} GeV`, x - 16, height - 6); }
   }
+
+  const live = document.getElementById("live-z");
+  let initialized = false;
+  live?.addEventListener("toggle", async () => {
+    if (!live.open || initialized) return;
+    initialized = true;
+    try {
+      const {mount} = await import("/js/z-inspector.mjs");
+      await mount(live, draw);
+    } catch {
+      initialized = false;
+      live.querySelector("#live-summary").textContent = "Live analysis unavailable. Close and reopen to retry.";
+    }
+  });
 
   let demo;
   async function render() {

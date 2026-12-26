@@ -55,7 +55,7 @@ def verify() -> dict:
                 state = TrackState((0.0, 0.0, 0.0), vector, charge)
                 trace = trace_tracker(state, 1.0, 0.005)
 
-                def rhs(_s, y):
+                def rhs(_s, y, charge=charge):
                     u = y[3:] / np.linalg.norm(y[3:])
                     field = tracker_field(y[:3].tolist())
                     return np.r_[u, CURVATURE_GEV_T_METRES * charge * np.cross(u, field)]

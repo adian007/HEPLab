@@ -1,0 +1,64 @@
+@page "/field-lab/"
+@{
+    ViewData["Title"] = "Magnetic field laboratory";
+}
+<link rel="stylesheet" href="/css/field.css" asp-append-version="true" />
+<section class="field-lab" aria-labelledby="field-title">
+    <p class="eyebrow">VACUUM TRANSPORT &nbsp; / &nbsp; 01</p>
+    <h1 id="field-title">Magnetic field laboratory</h1>
+    <p>Launch a muon along +x. Reverse the field or the charge to change the direction of bending.</p>
+    <div class="field-board">
+        <figure>
+            <svg viewBox="0 0 480 480" role="img" aria-labelledby="orbit-title">
+                <title id="orbit-title">Transverse trajectory in metres</title>
+                <defs>
+                    <pattern id="grid" width="52" height="52" x="32" y="32" patternUnits="userSpaceOnUse">
+                        <path d="M52 0H0V52" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+                    </pattern>
+                </defs>
+                <rect x="32" y="32" width="416" height="416" fill="url(#grid)" stroke="var(--line)"/>
+                <path d="M32 240H448M240 32V448" stroke="var(--subtle)" stroke-dasharray="4 4"/>
+                <g fill="var(--muted)" font-size="14" font-family="var(--font-mono)">
+                    <text x="248" y="23" id="y-limit"></text>
+                    <text x="448" y="262" text-anchor="end" id="x-limit"></text>
+                    <text x="227" y="259">0</text>
+                </g>
+                <polyline id="orbit" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linejoin="round"/>
+                <circle cx="240" cy="240" r="4" fill="var(--ink)"/>
+                <circle id="end" r="6" fill="var(--amber)" visibility="hidden"/>
+            </svg>
+            <figcaption id="field-caption">Loading the local Rust engine…</figcaption>
+        </figure>
+        <form id="field-controls">
+            <fieldset disabled>
+                <legend>Initial conditions</legend>
+                <label for="charge">Particle</label>
+                <select id="charge" class="form-select">
+                    <option value="-1">Muon &nbsp; μ−</option>
+                    <option value="1">Antimuon &nbsp; μ+</option>
+                </select>
+                <label for="pt">Momentum <output id="pt-value" for="pt"></output></label>
+                <input id="pt" type="range" min="0.1" max="20" step="0.1" value="1">
+                <label for="bz">Field B<sub>z</sub> <output id="bz-value" for="bz"></output></label>
+                <input id="bz" type="range" min="-10" max="10" step="0.1" value="2">
+                <label for="path">Path length <output id="path-value" for="path"></output></label>
+                <input id="path" type="range" min="0.1" max="10" step="0.1" value="4">
+                <div class="readouts" aria-live="polite">
+                    <div>Radius <strong id="radius">—</strong></div>
+                    <div>Flight time <strong id="flight">—</strong></div>
+                </div>
+                <div class="field-actions">
+                    <button type="reset">Reset</button>
+                    <button type="button" id="field-save">Export JSON</button>
+                    <button type="button" id="field-load">Import</button>
+                    <input type="file" id="field-file" accept="application/json" hidden>
+                </div>
+            </fieldset>
+        </form>
+    </div>
+    <p id="field-error" role="alert"></p>
+    <p><strong>Try zero field.</strong> The track becomes straight. In a uniform field the radius in metres is
+    <span class="mono">p<sub>T</sub> / (0.299792458 |q B<sub>z</sub>|)</span>
+    with momentum in GeV/c, charge in e and field in tesla. This model omits material, decay and detector response.</p>
+</section>
+<script type="module" src="/js/field.js" asp-append-version="true"></script>

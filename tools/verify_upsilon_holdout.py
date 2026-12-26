@@ -12,6 +12,7 @@ import yaml
 from iminuit import Minuit
 from scipy.special import ndtr
 
+from heplab.io.xrootd import _retry
 from tools.build_cms_resonance_validation import (
     CERTIFICATION,
     DATASET_MANIFEST,
@@ -21,8 +22,6 @@ from tools.build_cms_resonance_validation import (
     fit_peak,
     verify_source,
 )
-
-from heplab.io.xrootd import _retry
 
 SPEC_PATH = ROOT / "manifests/reference/upsilon-holdout-v1.json"
 FROZEN_PAIRS = ROOT / "src/heplab/data/reference/cms-resonance-selected-pairs-v2.json"
@@ -40,7 +39,7 @@ def expected_bins(edges, means, width, yields, background_yield, slope):
     return fractions @ yields + background_yield * background
 
 
-def fit_binned(counts, edges, reference, mean_bounds, spec, minimum):
+def fit_binned(counts, edges, reference, mean_bounds, spec, minimum, *, flat_background=False):
     """Extended Poisson likelihood, with individually free means and a shared width."""
     entries = int(np.sum(counts))
     if entries < minimum:
@@ -63,6 +62,8 @@ def fit_binned(counts, edges, reference, mean_bounds, spec, minimum):
         *([(0, entries * 2)] * (n + 1)),
         spec["background_slope_bounds_per_gev"],
     ]
+    if flat_background:
+        fit.fixed["slope"] = True
     fit.migrad(ncall=5000)
     fit.hesse()
     scale = max(float(fit.fmin.edm_goal), 1e-12)
@@ -149,7 +150,10 @@ def injection_study(spec, edges, reference, bounds):
             }
             for name, target, values, covered in zip(STATES, truth, residuals, covers, strict=True)
         ],
-        "scope": "Poisson injections drawn from the fitted model family. Coverage is conditional on valid fits.",
+        "scope": (
+            "Poisson injections drawn from the fitted model family. "
+            "Coverage is conditional on valid fits."
+        ),
     }
 
 
