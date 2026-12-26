@@ -1,11 +1,13 @@
 """Draw the HEPLab mark and write every raster and vector copy the apps use.
 
-The mark is two tracks of opposite charge bending away from one vertex. Read
-together they make an H. Run from the repository root:  python tools/build_logo.py
+The mark is a charged track losing energy in a magnetic field: a spiral that
+tightens and thins toward its end, starting from the particle.
+Run from the repository root:  python tools/build_logo.py
 """
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -13,25 +15,28 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 CANVAS = 1024
 INK = "#111620"
-NEGATIVE = "#4c8dff"
-POSITIVE = "#ff5c62"
-VERTEX = "#f5f7fa"
-STROKE = 104
-# Quadratic Bezier control points of the two tracks, on a 1024 px canvas.
-LEFT = ((300, 212), (548, 512), (300, 812))
-RIGHT = ((724, 212), (476, 512), (724, 812))
-BAR = ((424, 512), (600, 512))
-DOT_RADIUS = 78
+TRACK = "#4c8dff"
+PARTICLE = "#f5f7fa"
+TURNS = 2.35
+OUTER_RADIUS = 350
+SHRINK = 0.82  # fraction of the radius lost along the track
+START_WIDTH, END_WIDTH = 92, 34
+PARTICLE_RADIUS = 66
 
 
-def bezier(points: tuple[tuple[int, int], ...], steps: int = 600) -> list[tuple[float, float]]:
-    (ax, ay), (bx, by), (cx, cy) = points
+def spiral(steps: int) -> list[tuple[float, float, float]]:
+    """Points (x, y, stroke width) from the particle inward, on a 1024 px canvas."""
     out = []
     for index in range(steps + 1):
         t = index / steps
-        u = 1 - t
+        angle = math.pi * 0.75 + TURNS * 2 * math.pi * t
+        radius = OUTER_RADIUS * (1 - SHRINK * t)
         out.append(
-            (u * u * ax + 2 * u * t * bx + t * t * cx, u * u * ay + 2 * u * t * by + t * t * cy)
+            (
+                512 + radius * math.cos(angle),
+                512 + radius * math.sin(angle),
+                START_WIDTH + (END_WIDTH - START_WIDTH) * t,
+            )
         )
     return out
 
@@ -47,39 +52,39 @@ def render(size: int, *, rounded: bool = True, scale: float = 1.0) -> Image.Imag
     else:
         draw.rectangle((0, 0, big, big), fill=INK)
 
-    def place(x: float, y: float) -> tuple[float, float]:
-        return ((512 + (x - 512) * scale) * unit, (512 + (y - 512) * scale) * unit)
-
     def disc(x: float, y: float, radius: float, colour: str) -> None:
-        px, py = place(x, y)
+        px = (512 + (x - 512) * scale) * unit
+        py = (512 + (y - 512) * scale) * unit
         r = radius * scale * unit
         draw.ellipse((px - r, py - r, px + r, py + r), fill=colour)
 
-    draw.line([place(*BAR[0]), place(*BAR[1])], fill=VERTEX, width=round(58 * scale * unit))
-    for points, colour in ((LEFT, NEGATIVE), (RIGHT, POSITIVE)):
-        for x, y in bezier(points):
-            disc(x, y, STROKE / 2, colour)
-    disc(512, 512, DOT_RADIUS, INK)
-    disc(512, 512, DOT_RADIUS - 24, VERTEX)
+    points = spiral(max(3000, big * 2))
+    for x, y, width in points:
+        disc(x, y, width / 2, TRACK)
+    disc(points[0][0], points[0][1], PARTICLE_RADIUS, PARTICLE)
     return image.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def svg() -> str:
-    def path(points: tuple[tuple[int, int], ...]) -> str:
-        a, b, c = points
-        return f"M{a[0]} {a[1]} Q{b[0]} {b[1]} {c[0]} {c[1]}"
-
+    # A tapering stroke has no SVG equivalent, so write its outline as a polygon.
+    points = spiral(360)
+    left, right = [], []
+    for index, (x, y, width) in enumerate(points):
+        ax, ay, _ = points[max(index - 1, 0)]
+        bx, by, _ = points[min(index + 1, len(points) - 1)]
+        length = math.hypot(bx - ax, by - ay)
+        nx, ny = -(by - ay) / length * width / 2, (bx - ax) / length * width / 2
+        left.append(f"{x + nx:.1f} {y + ny:.1f}")
+        right.append(f"{x - nx:.1f} {y - ny:.1f}")
+    outline = "M" + " L".join(left + right[::-1]) + " Z"
+    (sx, sy, _), (ex, ey, end_width) = points[0], points[-1]
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS} {CANVAS}" '
         'role="img" aria-label="HEPLab">\n'
         f'  <rect width="{CANVAS}" height="{CANVAS}" rx="200" fill="{INK}"/>\n'
-        f'  <path d="M{BAR[0][0]} 512 H{BAR[1][0]}" stroke="{VERTEX}" stroke-width="58"/>\n'
-        f'  <g fill="none" stroke-width="{STROKE}" stroke-linecap="round">\n'
-        f'    <path d="{path(LEFT)}" stroke="{NEGATIVE}"/>\n'
-        f'    <path d="{path(RIGHT)}" stroke="{POSITIVE}"/>\n'
-        "  </g>\n"
-        f'  <circle cx="512" cy="512" r="{DOT_RADIUS}" fill="{INK}"/>\n'
-        f'  <circle cx="512" cy="512" r="{DOT_RADIUS - 24}" fill="{VERTEX}"/>\n'
+        f'  <path d="{outline}" fill="{TRACK}"/>\n'
+        f'  <circle cx="{ex:.1f}" cy="{ey:.1f}" r="{end_width / 2:.1f}" fill="{TRACK}"/>\n'
+        f'  <circle cx="{sx:.1f}" cy="{sy:.1f}" r="{PARTICLE_RADIUS}" fill="{PARTICLE}"/>\n'
         "</svg>\n"
     )
 
