@@ -92,13 +92,16 @@ def main():
             encoding="utf8",
         )
         state("loading_docker_image")
-        image_present = subprocess.run(
-            ["docker", "image", "inspect", DIGEST],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-            timeout=120,
-        ).returncode == 0
+        image_present = (
+            subprocess.run(
+                ["docker", "image", "inspect", DIGEST],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=120,
+            ).returncode
+            == 0
+        )
         if not image_present:
             with (STATE / "docker-load.log").open("w", encoding="utf8") as log:
                 subprocess.run(

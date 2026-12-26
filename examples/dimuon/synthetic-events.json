@@ -1,0 +1,28 @@
+{
+  "events": [
+    {
+      "EventInfo": {"run": 1, "luminosity_block": 1, "event": 1, "is_data": false, "weight": 1.0},
+      "Definitions": {"muon_iso": "synthetic_fixture"},
+      "Muon": [
+        {"pt": 45.6, "eta": 0.0, "phi": 0.0, "mass": 0.105658, "charge": 1, "iso": 0.01},
+        {"pt": 45.6, "eta": 0.0, "phi": 3.141592653589793, "mass": 0.105658, "charge": -1, "iso": 0.01}
+      ]
+    },
+    {
+      "EventInfo": {"run": 1, "luminosity_block": 1, "event": 2, "is_data": false, "weight": 1.0},
+      "Definitions": {"muon_iso": "synthetic_fixture"},
+      "Muon": [
+        {"pt": 45.6, "eta": 0.0, "phi": 0.0, "mass": 0.105658, "charge": 1, "iso": 0.01},
+        {"pt": 45.6, "eta": 0.0, "phi": 3.141592653589793, "mass": 0.105658, "charge": 1, "iso": 0.01}
+      ]
+    },
+    {
+      "EventInfo": {"run": 1, "luminosity_block": 1, "event": 3, "is_data": false, "weight": 1.0},
+      "Definitions": {"muon_iso": "synthetic_fixture"},
+      "Muon": [
+        {"pt": 45.6, "eta": 0.0, "phi": 0.0, "mass": 0.105658, "charge": 1, "iso": 0.01},
+        {"pt": 10.0, "eta": 0.0, "phi": 3.141592653589793, "mass": 0.105658, "charge": -1, "iso": 0.01}
+      ]
+    }
+  ]
+}

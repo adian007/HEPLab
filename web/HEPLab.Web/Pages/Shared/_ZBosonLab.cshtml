@@ -1,0 +1,52 @@
+<p><a href="/field-lab/">Open the magnetic field laboratory →</a></p>
+<section class="zlab" aria-label="Guided Z boson lab">
+    <header class="zlab-intro"><div><p class="zlab-kicker"><lab-icon name="flask" /> GUIDED INVESTIGATION 01</p><h2>Rediscover the Z boson</h2><p>Make the analysis choices, check one event by hand, and follow the mass peak.</p></div><div class="zlab-meta"><span>~60 minutes</span><span>6 checkpoints</span><span>Synthetic sample</span></div></header>
+    <p><a href="/examples/z-boson-preset.json" download>Download the Workbench preset</a> · <a href="/downloads/z-boson.ipynb">Download the Jupyter notebook</a></p>
+    <p>In HEPLab Workbench, choose <strong>Z-boson lab</strong>, then <strong>Open preset</strong>. Run the dimuon analysis and choose <strong>Export for Jupyter</strong> to reproduce your result in the notebook.</p>
+    <div class="zlab-workspace">
+        <aside class="zlab-rail" aria-label="Lab progress">
+            <div class="zlab-rail-head"><strong>Your investigation</strong><span id="zlab-progress-label">0 / 6</span></div>
+            <div class="zlab-progress progress" role="progressbar" aria-label="Lab progress" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"><i id="zlab-progress-fill" class="progress-bar"></i></div>
+            <nav class="zlab-steps" id="zlab-step-list" aria-label="Lab checkpoints"></nav>
+            <div class="zlab-rail-actions"><span id="zlab-save-label">Progress saves in this browser</span><button class="zlab-text-button" id="zlab-reset" type="button">Start over</button></div>
+        </aside>
+        <article class="zlab-stage" id="zlab-stage" tabindex="-1" aria-live="polite"><p>Loading the synthetic practice sample…</p><noscript>Enable JavaScript for the browser checkpoints, or use the Jupyter notebook described below.</noscript></article>
+    </div>
+    <p class="zlab-footnote"><lab-icon name="shield" /> Deterministic synthetic teaching events · Progress stored on this device · Not CMS collision data</p>
+</section>
+<details class="zlab" id="live-z">
+    <summary><strong>Live analysis · Change the muon cuts</strong></summary>
+    <p>Reconstruct 4,000 synthetic events locally. The guided exercise above uses a fixed reference spectrum.</p>
+    <fieldset disabled class="d-flex flex-wrap align-items-center gap-3">
+        <label>Minimum pT (GeV/c) <input class="zlab-field" type="number" id="live-pt" min="0" max="200" value="20" step="any" required /></label>
+        <label>Maximum relative isolation <input class="zlab-field" type="number" id="live-iso" min="0" max="2" step="any" value="0.15" required /></label>
+        <label><input id="live-os" type="checkbox" checked /> Opposite charges</label>
+    </fieldset>
+    <p role="status" id="live-summary">Loading the event sample…</p>
+    <div class="zlab-chart-wrap"><canvas class="zlab-chart" id="live-spectrum" hidden role="img" aria-label="Selected events per GeV of dimuon mass"></canvas></div>
+    <p id="live-fit"></p>
+    <section id="z-inspector" hidden aria-label="Event inspector"><p>Click a bar or choose an interval to inspect its events. The amber bar marks the selected interval.</p>
+        <div class="z-tools">
+            <label>Mass interval (GeV/c²) <select id="z-bin" class="form-select"></select></label>
+            <label>Event <select id="z-event" class="form-select"></select></label>
+            <button type="button" class="zlab-secondary" id="z-prev" aria-label="Previous event">←</button>
+            <button type="button" class="zlab-secondary" id="z-next" aria-label="Next event">→</button>
+        </div>
+        <p id="z-record" role="status"></p>
+        <div class="table-responsive">
+            <table class="table" id="z-pair">
+                <caption>Selected pair · original muon indices start at zero</caption>
+                <thead><tr><th>Muon</th><th>Charge (e)</th><th>pT (GeV/c)</th><th>η</th><th>φ (rad)</th><th>Rel. iso.</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+    <div class="z-tools">
+        <button type="button" class="zlab-primary" id="z-json" disabled>Export run JSON</button>
+        <button type="button" class="zlab-secondary" id="z-csv" disabled>Export bins CSV</button>
+        <button type="button" class="zlab-secondary" id="z-replay" disabled>Replay JSON</button>
+        <input type="file" hidden id="z-file" accept=".json,application/json" />
+    </div>
+    <p id="z-status" role="status"></p>
+    <small>Both muons must have |η| below 2.4. Each event contributes its highest scalar pT sum pair. Efficiency counts selected truth Z events before the mass range cut. The teaching fit scans a fixed 2.5 GeV Gaussian over a flat background in 81–101 GeV. Selection can distort the peak.</small>
+</details>

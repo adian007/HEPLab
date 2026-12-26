@@ -1,0 +1,167 @@
+{
+  "environment": {
+    "machine": "AMD64",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 189 Stepping 1, GenuineIntel",
+    "python": "3.12.10",
+    "rust_executable_configured": false,
+    "rust_extension": {
+      "extension_sha256": "cc96d86f9119227ba753eb4bf32702c350628fdfb3bea4859b5d0f28af99efed",
+      "version": "0.1.0"
+    },
+    "rust_extension_available": true
+  },
+  "purpose": "fixed semantic fixtures and wrapper-inclusive operation latency; not representative end-to-end throughput",
+  "results": {
+    "composite_trajectory": {
+      "pyo3_preencoded": {
+        "max_ms": 0.3134,
+        "median_ms": 0.0826,
+        "min_ms": 0.0773,
+        "p95_ms": 0.1333,
+        "repeats": 500
+      },
+      "python_json_only": {
+        "max_ms": 0.6053,
+        "median_ms": 0.17675000000000002,
+        "min_ms": 0.1662,
+        "p95_ms": 0.3398,
+        "repeats": 500
+      },
+      "reference": {
+        "max_ms": 2.285,
+        "median_ms": 1.17775,
+        "min_ms": 1.0711,
+        "p95_ms": 1.7187,
+        "repeats": 500
+      },
+      "reference_output_sha256": "1960f38eb931fa836c6128dd1d2a04ffb921bbc20ef45cec329a2d5d874e0b5b",
+      "request_sha256": "d2f6dc786942477f1a954e531136402e5c1107a48ca499a247fca78fa3f7c101",
+      "rust": {
+        "max_ms": 0.8421,
+        "median_ms": 0.28285,
+        "min_ms": 0.2605,
+        "p95_ms": 0.4966,
+        "repeats": 500
+      },
+      "rust_output_sha256": "898b091cebbd045c6729ed136cc14073aa49db55a09d0e0dc89e31ea5bbfdbdf",
+      "semantic_parity": "pass"
+    },
+    "mass": {
+      "pyo3_preencoded": {
+        "max_ms": 0.0175,
+        "median_ms": 0.0008,
+        "min_ms": 0.0007,
+        "p95_ms": 0.001,
+        "repeats": 500
+      },
+      "python_json_only": {
+        "max_ms": 0.0123,
+        "median_ms": 0.0034,
+        "min_ms": 0.003,
+        "p95_ms": 0.0038,
+        "repeats": 500
+      },
+      "reference": {
+        "max_ms": 0.0762,
+        "median_ms": 0.0084,
+        "min_ms": 0.0071,
+        "p95_ms": 0.0102,
+        "repeats": 500
+      },
+      "reference_output_sha256": "59d46e1e3d1c869609ad628f6220227f4ccf3175b049c6b2a18cf8f9f5f79525",
+      "request_sha256": "498a14010cbd87051364c9e6cae29628e98339c3d49c78179d13b847b53de3a9",
+      "rust": {
+        "max_ms": 0.0109,
+        "median_ms": 0.0053,
+        "min_ms": 0.005,
+        "p95_ms": 0.006,
+        "repeats": 500
+      },
+      "rust_output_sha256": "db2819bf27f8dd4cec1979ce52b27350734f37b0f2185304c9c21794c1d3822f",
+      "semantic_parity": "pass"
+    },
+    "material": {
+      "pyo3_preencoded": {
+        "max_ms": 0.1192,
+        "median_ms": 0.01205,
+        "min_ms": 0.0112,
+        "p95_ms": 0.0183,
+        "repeats": 500
+      },
+      "python_json_only": {
+        "max_ms": 0.1139,
+        "median_ms": 0.009,
+        "min_ms": 0.0082,
+        "p95_ms": 0.0113,
+        "repeats": 500
+      },
+      "reference": {
+        "max_ms": 0.374,
+        "median_ms": 0.054,
+        "min_ms": 0.0504,
+        "p95_ms": 0.0818,
+        "repeats": 500
+      },
+      "reference_output_sha256": "11adc97d2adbd2dbb92b503713c2454ba826ca94e1736dcf5a3e39eed0824da2",
+      "request_sha256": "c5875f819c62badfd93dfce360c74cba09bd2a1a95f6d88a8469bcdf240d7093",
+      "rust": {
+        "max_ms": 0.2053,
+        "median_ms": 0.027749999999999997,
+        "min_ms": 0.0265,
+        "p95_ms": 0.0494,
+        "repeats": 500
+      },
+      "rust_output_sha256": "5ee292a2134665f29ef160485bd8b68fa492701cbdb3e49b91b4d0b5a7209d57",
+      "semantic_parity": "pass"
+    },
+    "propagate": {
+      "pyo3_preencoded": {
+        "max_ms": 0.0287,
+        "median_ms": 0.0019,
+        "min_ms": 0.0017,
+        "p95_ms": 0.0022,
+        "repeats": 500
+      },
+      "python_json_only": {
+        "max_ms": 0.0151,
+        "median_ms": 0.0052,
+        "min_ms": 0.0048,
+        "p95_ms": 0.0061,
+        "repeats": 500
+      },
+      "reference": {
+        "max_ms": 0.1243,
+        "median_ms": 0.0125,
+        "min_ms": 0.0114,
+        "p95_ms": 0.0169,
+        "repeats": 500
+      },
+      "reference_output_sha256": "cb4a0a0312a34027e5a9cff3570d21b49ed6cff07dc1ed0ffc6c7a62ea76b26b",
+      "request_sha256": "82fca689ea085d88b19349f7759e71eb52eaf84a3aa33a8ee0ebd63eae4ee717",
+      "rust": {
+        "max_ms": 0.0487,
+        "median_ms": 0.009,
+        "min_ms": 0.0084,
+        "p95_ms": 0.0122,
+        "repeats": 500
+      },
+      "rust_output_sha256": "c75b9ca182a410ed47214bad7e18727f88097e80caaff1946481332bbcac4a7f",
+      "semantic_parity": "pass"
+    }
+  },
+  "schema": "heplab-fixed-backend-microbenchmark-v1",
+  "workload": {
+    "fixture_set_sha256": "0d4b6b0875d797f54b3bd36f77bf90aa6f62bddd9e19c3555587e017e3789ef9",
+    "fixtures": [
+      "composite_trajectory",
+      "mass",
+      "material",
+      "propagate"
+    ],
+    "repeats": 500,
+    "timing": "perf_counter_ns; each sample times one execute() call including request validation/serialization for public routes. Preencoded PyO3 includes both Rust JSON operations; Python JSON-only excludes computation.",
+    "uncertainty": "median and empirical 95th percentile over repeated single-call timings; no claim of deployment performance",
+    "warmup": 50
+  }
+}

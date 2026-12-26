@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use HEPLab, please cite it as below."
+title: "HEPLab: an educational charged-particle transport and dimuon-analysis workbench"
+type: software
+authors:
+  - name: "HEPLab contributors"
+license: Apache-2.0
+repository-code: "https://github.com/adian007/HEPLab"
+version: 0.1.0.dev0
+keywords:
+  - high-energy physics
+  - CMS Open Data
+  - education

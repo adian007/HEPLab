@@ -1,0 +1,223 @@
+{
+  "schema": "heplab-upsilon-holdout-report-v1",
+  "classification": "exploratory separate-file reference comparison",
+  "spec_sha256": "c639b231015863e31ad911c691865218ed5caf1b096605e9c52b8118e50733eb",
+  "source": {
+    "filename": "209D94D9-B6D5-A34B-A2A3-CBB7E4EA8ADF.root",
+    "url": "https://opendata.cern.ch/eos/opendata/cms/Run2016G/DoubleMuon/NANOAOD/UL2016_MiniAODv2_NanoAODv9-v2/2430000/209D94D9-B6D5-A34B-A2A3-CBB7E4EA8ADF.root",
+    "adler32": "b18e8b13",
+    "size_bytes": 2284233920
+  },
+  "source_integrity": {
+    "algorithm": "adler32",
+    "value": "b18e8b13",
+    "verified": true,
+    "method": "CERN OpenData HTTP Want-Digest"
+  },
+  "certification_sha256": "e63961f7d175746c3d1ba985d293de0a822d041094c7991c41cffa661d982e28",
+  "development_pairs_sha256": "29eadbb853b3c9acd48aba263ac7f77880525cba11ce8f55dac0155710fb7266",
+  "cutflow": {
+    "entries_read": 200000,
+    "entry_start": 100000,
+    "entry_stop": 300000,
+    "certified_events": 200000,
+    "certified_triggered_events": {
+      "jpsi": 6915,
+      "upsilon": 2717
+    },
+    "candidate_events": {
+      "jpsi": 6780,
+      "upsilon": 2618
+    },
+    "split_counts": {
+      "jpsi": {
+        "training": 5486,
+        "heldout": 1294
+      },
+      "upsilon": {
+        "training": 2103,
+        "heldout": 515
+      }
+    }
+  },
+  "selected_event_id_overlap": 0,
+  "selected_run_lumi_coverage": {
+    "278820": 106,
+    "278875": 60,
+    "278962": 31
+  },
+  "joint_fit": {
+    "entries": 1809,
+    "status": "fit_ok",
+    "peaks": [
+      {
+        "mean_gev": 9.444793520168627,
+        "error_gev": 0.005139941650114999,
+        "residual_gev": -0.015506479831373099,
+        "within_reference_tolerance": true,
+        "reference_tolerance_gev": 0.03
+      },
+      {
+        "mean_gev": 10.013585214337313,
+        "error_gev": 0.009918878394814534,
+        "residual_gev": -0.009674785662687313,
+        "within_reference_tolerance": true,
+        "reference_tolerance_gev": 0.03
+      },
+      {
+        "mean_gev": 10.324841889773387,
+        "error_gev": 0.011671897567574696,
+        "residual_gev": -0.030358110226613277,
+        "within_reference_tolerance": false,
+        "reference_tolerance_gev": 0.03
+      }
+    ],
+    "width_gev": 0.09857325433662932,
+    "parameters_at_bounds": [],
+    "migrad_valid": true,
+    "accurate_covariance": true
+  },
+  "single_peak_comparison": {
+    "upsilon_1s": {
+      "reference_gev": 9.4603,
+      "window_gev": [
+        8.85,
+        9.72
+      ],
+      "original_unbinned": {
+        "entries": 953,
+        "status": "fit_ok",
+        "mean_gev": 9.443117836238711,
+        "mean_uncertainty_gev_approx": 0.003933939384080433,
+        "sigma_gev": 0.09826544014160703,
+        "sigma_uncertainty_gev_approx": 0.002781715215260105,
+        "uncertainty_method": "Gaussian Fisher approximation using fitted signal count; background uncertainty omitted",
+        "signal_fraction": 0.6547166404314787,
+        "background_slope_per_gev": 0.0,
+        "fit_window_gev": [
+          8.85,
+          9.72
+        ]
+      },
+      "binned_baseline": {
+        "entries": 953,
+        "status": "fit_ok",
+        "peaks": [
+          {
+            "mean_gev": 9.44155109577068,
+            "error_gev": 0.005495704747529473,
+            "residual_gev": -0.018748904229319407
+          }
+        ],
+        "width_gev": 0.0926604546580391,
+        "parameters_at_bounds": [],
+        "migrad_valid": true,
+        "accurate_covariance": true
+      }
+    },
+    "upsilon_2s": {
+      "reference_gev": 10.02326,
+      "window_gev": [
+        9.72,
+        10.25
+      ],
+      "original_unbinned": {
+        "entries": 509,
+        "status": "fit_ok",
+        "mean_gev": 10.037629476576777,
+        "mean_uncertainty_gev_approx": 0.006625172941069227,
+        "sigma_gev": 0.10638081557486798,
+        "sigma_uncertainty_gev_approx": 0.0046847047131636736,
+        "uncertainty_method": "Gaussian Fisher approximation using fitted signal count; background uncertainty omitted",
+        "signal_fraction": 0.5065407743144555,
+        "background_slope_per_gev": 0.0,
+        "fit_window_gev": [
+          9.72,
+          10.25
+        ]
+      },
+      "binned_baseline": {
+        "entries": 509,
+        "status": "fit_ok",
+        "peaks": [
+          {
+            "mean_gev": 10.021397877756089,
+            "error_gev": 0.0154810511186243,
+            "residual_gev": -0.0018621222439119123
+          }
+        ],
+        "width_gev": 0.08648521060802146,
+        "parameters_at_bounds": [],
+        "migrad_valid": true,
+        "accurate_covariance": true
+      }
+    },
+    "upsilon_3s": {
+      "reference_gev": 10.3552,
+      "window_gev": [
+        10.25,
+        10.85
+      ],
+      "original_unbinned": {
+        "entries": 347,
+        "status": "fit_ok",
+        "mean_gev": 10.34,
+        "mean_uncertainty_gev_approx": 0.005915076648270421,
+        "sigma_gev": 0.07928569110423735,
+        "sigma_uncertainty_gev_approx": 0.00418259080923021,
+        "uncertainty_method": "Gaussian Fisher approximation using fitted signal count; background uncertainty omitted",
+        "signal_fraction": 0.5177730052391554,
+        "background_slope_per_gev": 0.0,
+        "fit_window_gev": [
+          10.25,
+          10.85
+        ]
+      },
+      "binned_baseline": {
+        "entries": 347,
+        "status": "fit_diagnostic_failure",
+        "peaks": [
+          {
+            "mean_gev": 10.340000071141718,
+            "error_gev": 0.006813972082569286,
+            "residual_gev": -0.015199928858281808
+          }
+        ],
+        "width_gev": 0.061011356916818915,
+        "parameters_at_bounds": [
+          "mean0"
+        ],
+        "migrad_valid": true,
+        "accurate_covariance": true
+      }
+    }
+  },
+  "injections": {
+    "trials": 100,
+    "seed": 30522,
+    "valid_fits": 100,
+    "bound_hits": 0,
+    "peaks": [
+      {
+        "state": "upsilon_1s",
+        "injected_mean_gev": 9.4723,
+        "mean_bias_gev": 0.00030311602954132157,
+        "nominal_95_percent_wald_coverage": 0.95
+      },
+      {
+        "state": "upsilon_2s",
+        "injected_mean_gev": 9.99826,
+        "mean_bias_gev": 0.0011655528966822537,
+        "nominal_95_percent_wald_coverage": 0.92
+      },
+      {
+        "state": "upsilon_3s",
+        "injected_mean_gev": 10.3732,
+        "mean_bias_gev": -0.0007958621372608121,
+        "nominal_95_percent_wald_coverage": 0.93
+      }
+    ],
+    "scope": "Poisson injections drawn from the fitted model family. Coverage is conditional on valid fits."
+  },
+  "scope": "Separate file within the same Run2016G campaign. Reference residuals are exploratory, with no detector calibration or absolute rate claim. The v2 frozen scientific gate is a separate record."
+}

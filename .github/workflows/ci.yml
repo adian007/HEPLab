@@ -4,10 +4,35 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/windows-portable-smoke]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/check_site_contract.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test "web/tests/*.test.mjs"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: rustup target add wasm32-unknown-unknown
+      - run: dotnet restore web/HEPLab.Web/HEPLab.Web.csproj
+      - run: dotnet build web/HEPLab.Web/HEPLab.Web.csproj --no-restore --configuration Release
+      - run: python tools/check_site_runtime.py --app web/HEPLab.Web/bin/Release/net10.0/HEPLab.Web.dll --content-root web/HEPLab.Web
+      - run: dotnet publish web/HEPLab.Web/HEPLab.Web.csproj --no-build --configuration Release --output .cache/heplab-web
+      - run: python tools/check_site_runtime.py --app .cache/heplab-web/HEPLab.Web.dll
+
   lint-and-type:
     runs-on: ubuntu-latest
     steps:
@@ -15,21 +40,52 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "ruff==0.8.4" "mypy==1.14.1" "types-PyYAML>=6"
-      - run: ruff check src tests
-      - run: ruff format --check src tests
-      - run: mypy src
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.1"
+          enable-cache: true
+      - run: uv sync --locked --python 3.12 --extra dev
+      - run: uv run --no-sync ruff check src tests tools desktop mobile
+      - run: uv run --no-sync ruff format --check src tests tools desktop mobile
+      - run: uv run --no-sync mypy src
 
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest pyyaml jsonschema
-      - run: pip install -e . --no-deps
-      - run: pytest -q
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.1"
+          enable-cache: true
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - run: uv sync --locked --extra dev --extra serve --extra analysis
+      - run: uvx --from "maturin==1.16.0" maturin build --release --locked --manifest-path kernels/Cargo.toml --out .cache/kernel-wheels
+      - run: uv pip install --no-deps --find-links .cache/kernel-wheels heplab-kernels
+      - run: uv build --wheel --out-dir dist
+      - run: uv run --no-sync python tools/verify_wheel.py dist/heplab-0.1.0.dev0-py3-none-any.whl
+      - name: Install the built wheel into the locked test environment
+        shell: bash
+        run: >-
+          uv run --no-sync python -c "import glob,subprocess,sys;
+          wheel=glob.glob('dist/*.whl')[0];
+          subprocess.check_call(['uv','pip','install','--python',sys.executable,'--no-deps','--reinstall',wheel])"
+      - run: uv run --no-sync python -m pytest -q
+        env:
+          HEPLAB_REQUIRE_KERNELS: "1"
+      - name: Replay the offline quickstart
+        env:
+          MPLBACKEND: Agg
+        run: |
+          uv run --offline --no-sync heplab run dimuon --simulation --input examples/dimuon/synthetic-events.json --output artifacts/quickstart-dimuon.json
+          uv run --offline --no-sync heplab reproduce artifacts/quickstart-dimuon.json
+          uv run --offline --no-sync heplab plot artifacts/quickstart-dimuon.json
 
   documentation:
     runs-on: ubuntu-latest
@@ -41,12 +97,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - run: pip install "mkdocs-material==9.8.0" "jsonschema>=4.22"
-      - run: python tools/check_handbook.py
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.1"
+          enable-cache: true
+      - run: uv sync --locked --extra docs --extra dev --extra analysis --extra notebook
+      - run: uv run --no-sync python tools/check_handbook.py
+      - run: uv run --no-sync python tools/run_verification_registry.py
+      - run: uv run --offline --no-sync python tools/verify_curvature.py
+      - run: uv run --offline --no-sync python tools/check_training_gallery.py --execute
+      - run: uv run --offline --no-sync python tools/check_z_boson_notebook.py notebooks/masterclass/z-boson.ipynb
       - run: npm install --prefix .cache/handbook-tools --ignore-scripts --no-audit --no-fund mermaid@12.2.0 jsdom@26.1.0
       - run: node tools/check_mermaid.mjs
-      - run: node --check src/heplab/server/static/workbench.js
-      - run: python -m mkdocs build --strict --site-dir .cache/handbook-site
+      - run: uv run --no-sync python -m mkdocs build --strict --site-dir .cache/handbook-site
 
   scientific-regressions:
     runs-on: ubuntu-latest
@@ -55,10 +118,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e '.[analysis,serve,dev]'
-      - run: pytest -q
-      - run: python -m build --wheel --outdir .cache/wheels
-      - run: python tools/verify_wheel.py .cache/wheels/heplab-0.1.0.dev0-py3-none-any.whl
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kernels
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.1"
+          enable-cache: true
+      - run: uv sync --locked --extra analysis --extra serve --extra dev
+      - run: uvx --from "maturin==1.16.0" maturin build --release --locked --manifest-path kernels/Cargo.toml --out .cache/kernel-wheels
+      - run: uv pip install --no-deps --find-links .cache/kernel-wheels heplab-kernels
+      - run: uv run --no-sync python -m pytest -q
+        env:
+          HEPLAB_REQUIRE_KERNELS: "1"
+      - run: uv build --wheel --out-dir .cache/wheels
+      - run: uv run --no-sync python tools/verify_wheel.py .cache/wheels/heplab-0.1.0.dev0-py3-none-any.whl
 
   rust-physics:
     runs-on: ubuntu-latest
@@ -70,6 +145,26 @@ jobs:
         with:
           python-version: "3.12"
       - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            .cache/cargo-target
+          key: rust-physics-${{ runner.os }}-${{ hashFiles('kernels/**/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: rust-physics-${{ runner.os }}-
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo fmt --manifest-path kernels/portable/Cargo.toml --check
+      - run: cargo test --locked --manifest-path kernels/portable/Cargo.toml
+      - run: cargo clippy --locked --manifest-path kernels/portable/Cargo.toml --all-targets -- -D warnings
+      - run: cargo build --locked --release --manifest-path kernels/portable/Cargo.toml
+      - run: cargo build --locked --release --manifest-path kernels/portable/Cargo.toml --target wasm32-unknown-unknown
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.1"
+      - run: uv sync --locked --extra serve
+      - run: uv run --no-sync python tools/verify_live_z.py .cache/cargo-target/wasm32-unknown-unknown/release/heplab_portable.wasm
+      - run: uv run --no-sync python tools/verify_field_lab.py --native .cache/cargo-target/release/libheplab_portable.so --wasm .cache/cargo-target/wasm32-unknown-unknown/release/heplab_portable.wasm
       - run: cargo fmt --manifest-path kernels/physics-core/Cargo.toml --check
       - run: cargo fmt --manifest-path kernels/Cargo.toml --check
       - run: cargo test --locked --manifest-path kernels/physics-core/Cargo.toml
@@ -77,6 +172,37 @@ jobs:
       - run: cargo build --locked --release --manifest-path kernels/physics-core/Cargo.toml
       - run: cargo build --locked --manifest-path kernels/Cargo.toml
       - run: python tools/verify_rust_engine.py --binary .cache/cargo-target/release/heplab-physics --extension .cache/cargo-target/debug/libheplab_kernels.so
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - run: rustup target add aarch64-linux-android x86_64-linux-android
+      - run: cargo build --locked --release --manifest-path kernels/portable/Cargo.toml --target-dir kernels/portable/target
+      - run: flutter pub get --enforce-lockfile
+        working-directory: mobile
+      - run: flutter analyze
+        working-directory: mobile
+      - run: flutter test --dart-define=HEPLAB_LIBRARY="$GITHUB_WORKSPACE/kernels/portable/target/release/libheplab_portable.so"
+        working-directory: mobile
+      - name: Build the Android engine and APK
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          python3 mobile/build_native.py android
+          cd mobile
+          flutter build apk --debug --target-platform android-arm64,android-x64
+          python3 verify_apk.py build/app/outputs/flutter-apk/app-debug.apk --nm "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
 
   docker:
     runs-on: ubuntu-latest

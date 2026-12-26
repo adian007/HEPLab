@@ -14,7 +14,9 @@ selection:
     min_n: 2
   pairs:
     require_opposite_charge: true
-    mass_window: [0.5, 200.0]   # GeV — retain J/ψ, Υ, and Z spectrum for A1
+    mass_window: [0.5, 200.0]   # GeV — broad plotting range with Z-oriented muon cuts
+
+candidate_policy: highest_sum_pt
 
 binning:
   dimuon_mass:

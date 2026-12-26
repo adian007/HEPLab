@@ -1,0 +1,198 @@
+{
+  "schema": "heplab-curvature-verification-v1",
+  "observed_order": 3.9998516099276844,
+  "uniform_sweep": [
+    {
+      "step_m": 0.125,
+      "endpoint_error_m": 3.253171696791839e-05,
+      "max_norm_drift": 1.3457336329736336e-05
+    },
+    {
+      "step_m": 0.0625,
+      "endpoint_error_m": 2.034189470681592e-06,
+      "max_norm_drift": 4.230273313865496e-07
+    },
+    {
+      "step_m": 0.03125,
+      "endpoint_error_m": 1.2715164707924739e-07,
+      "max_norm_drift": 1.3239008889165405e-08
+    },
+    {
+      "step_m": 0.015625,
+      "endpoint_error_m": 7.947208923942348e-09,
+      "max_norm_drift": 4.1387071547660526e-10
+    },
+    {
+      "step_m": 0.0078125,
+      "endpoint_error_m": 4.967043915795189e-10,
+      "max_norm_drift": 1.2934653348395386e-11
+    },
+    {
+      "step_m": 0.00390625,
+      "endpoint_error_m": 3.1043973851411656e-11,
+      "max_norm_drift": 4.0523140398818214e-13
+    }
+  ],
+  "oae_integration": [
+    {
+      "momentum_gev_c": 1.0,
+      "eta": -2.2,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.8859846275944e-12,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 1.0,
+      "eta": -2.2,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.8859846275944e-12,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 1.0,
+      "eta": 0.0,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 3.293839010389604e-12,
+      "pre_renormalization_drift": 6.661338147750939e-16
+    },
+    {
+      "momentum_gev_c": 1.0,
+      "eta": 0.0,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 3.293839010389604e-12,
+      "pre_renormalization_drift": 6.661338147750939e-16
+    },
+    {
+      "momentum_gev_c": 1.0,
+      "eta": 2.2,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.8840931608618872e-12,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 1.0,
+      "eta": 2.2,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.8840931608618872e-12,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 20.0,
+      "eta": -2.2,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.4703753998846822e-15,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 20.0,
+      "eta": -2.2,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.4703753998846822e-15,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 20.0,
+      "eta": 0.0,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.12957012614546e-16,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 20.0,
+      "eta": 0.0,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.12957012614546e-16,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 20.0,
+      "eta": 2.2,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.0458239108376054e-15,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 20.0,
+      "eta": 2.2,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 1.0458239108376054e-15,
+      "pre_renormalization_drift": 2.220446049250313e-16
+    },
+    {
+      "momentum_gev_c": 100.0,
+      "eta": -2.2,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 8.886408057998961e-16,
+      "pre_renormalization_drift": 3.3306690738754696e-16
+    },
+    {
+      "momentum_gev_c": 100.0,
+      "eta": -2.2,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 8.886408057998961e-16,
+      "pre_renormalization_drift": 3.3306690738754696e-16
+    },
+    {
+      "momentum_gev_c": 100.0,
+      "eta": 0.0,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 7.772379121155008e-16,
+      "pre_renormalization_drift": 3.3306690738754696e-16
+    },
+    {
+      "momentum_gev_c": 100.0,
+      "eta": 0.0,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 7.772379121155008e-16,
+      "pre_renormalization_drift": 3.3306690738754696e-16
+    },
+    {
+      "momentum_gev_c": 100.0,
+      "eta": 2.2,
+      "charge_e": -1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 7.876674087790488e-16,
+      "pre_renormalization_drift": 3.3306690738754696e-16
+    },
+    {
+      "momentum_gev_c": 100.0,
+      "eta": 2.2,
+      "charge_e": 1.0,
+      "path_m": 1.0,
+      "endpoint_error_m": 7.876674087790488e-16,
+      "pre_renormalization_drift": 3.3306690738754696e-16
+    }
+  ],
+  "boundary_stop": {
+    "momentum_gev_c": 5,
+    "charge_e": 1,
+    "signed_sagitta_m": 0.03797620940886906,
+    "endpoint_m": [
+      1.140018601564658,
+      -0.1511867135493524,
+      -4.024282260961546e-07
+    ],
+    "actual_path_m": 1.1533415222167944,
+    "termination": "field_validity_boundary",
+    "difference_from_uniform_3_8t_endpoint_m": 0.0005278298448231566,
+    "scope": "pinned CMS tracker OAE field function + RK4; nominal 3.8 T; field-domain limited"
+  },
+  "charge_reversal_error_m": 0.0,
+  "zero_field_error_m": 0.0
+}

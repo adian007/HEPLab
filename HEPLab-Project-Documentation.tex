@@ -1,0 +1,868 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=24mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{graphicx}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!40!black,
+  urlcolor=blue!50!black,
+  citecolor=blue!40!black,
+  pdftitle={HEPLab Project Documentation},
+  pdfauthor={Adian Jaupi}
+}
+\urlstyle{tt}
+\setlist{itemsep=2pt,topsep=4pt}
+\setcounter{tocdepth}{2}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  columns=fullflexible,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!3},
+  showstringspaces=false,
+  keepspaces=true
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{HEPLab}
+\rhead{Project documentation}
+\cfoot{\thepage}
+\setlength{\headheight}{14pt}
+
+\title{\textbf{HEPLab}\\[4pt]\large Charged-particle transport and dimuon analysis}
+\author{Adian Jaupi}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+HEPLab combines charged-particle transport, a CMS Open Data dimuon pipeline,
+and an offline analysis workbench. In an exact uniform-field orbit test, RK4
+exhibited convergence order 3.99985 across six step lengths. Across 18 trajectories
+sharing a pinned CMS field model, the largest endpoint difference between RK4
+and DOP853 was \(3.29\times10^{-12}\,\mathrm{m}\). A separate 200,000-entry CMS
+file slice had zero selected event IDs in common with the frozen reference
+fixture. Its exploratory joint fit missed the \(30\,\mathrm{MeV}\) diagnostic
+tolerance for \(\Upsilon(3S)\) by \(0.36\,\mathrm{MeV}\).
+The original \(\Upsilon(2S)\) gate remains failed at \(-49.30\,\mathrm{MeV}\)
+against its original \(30\,\mathrm{MeV}\) tolerance.
+\end{abstract}
+
+\begin{center}
+  \includegraphics[width=0.96\linewidth]{docs/assets/paper-simulated-dimuon.png}
+\end{center}
+\smallskip
+\noindent\small\textbf{Cover image.} Two reconstructed muons from a
+PYTHIA8--DELPHES event in orthographic, transverse, and longitudinal views.
+In the longitudinal view, \(r=\sqrt{x^2+y^2}\).
+Paths are extrapolated from the assumed interaction point through an ideal
+solenoid. Open markers show predicted field-boundary intersections. The
+wireframe represents only the tracker envelope and solenoid bore. The reported
+curvature radii apply to the transverse plane inside the field.
+See Section~\ref{sec:measured-evidence} for the source and reproduction command.
+\normalsize
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\section{Executive overview}
+
+HEPLab is an open-source educational high-energy physics (HEP) workbench. It
+brings together selected workflows for reading CMS Open Data, performing
+dimuon analyses, running a fast Monte Carlo simulation chain, exploring
+relativistic particle motion, and teaching analysis concepts through notebooks
+and an offline Z-boson lesson.
+
+The project has three scientific paths that must be kept distinct:
+
+\begin{enumerate}
+  \item \textbf{Recorded CMS data:} real NanoAOD inputs and analyses with
+  source, certification, selection, and fit provenance.
+  \item \textbf{External fast simulation:} generated events passed through a
+  configured PYTHIA8 and DELPHES chain. Its predictions depend on the exact
+  process and detector card.
+  \item \textbf{Analytic educational models:} controlled calculations such as
+  four-vector operations, ideal-field trajectories, and simplified material
+  response.
+\end{enumerate}
+
+These paths can support useful teaching and software comparisons, but they do
+not make HEPLab a globally validated CMS detector model. A plot, a successful
+software check, or a comparison with one reference sample establishes only the
+specific behavior and domain checked.
+
+\subsection{Project purpose}
+
+HEPLab aims to make particle-physics workflows easier to inspect and reproduce.
+A learner or analyst should be able to follow a result from its input dataset
+or simulation settings through object selection and statistical summaries to
+the saved output and its provenance. The platform is intended for students,
+educators, analysts, and open-source contributors.
+
+\subsection{Current maturity}
+
+The repository describes the product as an early implementation. It contains a
+Python analysis and workbench core, a parity-checked Rust numerical backend, a
+PYTHIA8/DELPHES integration path, educational physics models, a web guide, and
+an evolving native desktop application. Important validation, calibration,
+integration, accessibility, and release tasks remain open. In particular,
+the project does not claim that any requirement has reached a general
+\emph{physics-validated} state.
+
+\section{Goals and boundaries}
+
+\subsection{Goals}
+
+The project is organized around the following goals:
+
+\begin{itemize}
+  \item Provide a practical route from a dataset catalog and event input to
+  analysis outputs such as cutflows, histograms, fits, and plots.
+  \item Give users a clear way to distinguish measured input, generated
+  simulation, educational fixtures, model predictions, and validation
+  evidence.
+  \item Keep data and simulation workflows inspectable through versioned
+  manifests, explicit event contracts, reproducible configuration, and
+  preserved outputs.
+  \item Teach core ideas in HEP analysis and detector response without
+  presenting simplified models as complete experimental software.
+  \item Support a local-first workflow that can be developed and demonstrated
+  without a hosted multi-user service.
+\end{itemize}
+
+\subsection{Boundaries}
+
+The following are outside the project's current validated scope:
+
+\begin{itemize}
+  \item A full CMS reconstruction chain or a faithful simulation of every CMS
+  subsystem and data-taking condition.
+  \item A general-purpose Geant4 transport replacement, a complete atmospheric
+  muon shower simulation, or detector response calibrated across all species,
+  energies, and geometries.
+  \item Quantum-state, spin, entanglement, or weak-decay-amplitude simulation.
+  \item A new precision measurement or a claim of new physics.
+  \item A production hosted service, signed cross-platform desktop release, or
+  complete native desktop integration.
+  \item General support for experiments other than CMS.
+\end{itemize}
+
+\section{Product workflows}
+
+\subsection{CMS Open Data analysis}
+
+The data workflow starts from a named dataset and a frozen input selection.
+Readers normalize NanoAOD records into the project's event representation;
+the analysis applies its declared object and event selections; and outputs
+include analysis products and provenance. The repository includes a catalog
+entry for the 2016G DoubleMuon sample and a verified 100-event remote-read
+demonstration. Its NanoAOD path supports chunked reads, source checks, cached
+data, and certification support.
+
+The principal analysis path is the dimuon spectrum. Opposite-charge muons are
+selected according to an explicit policy, their invariant mass is calculated,
+and the workflow produces cutflows, histogram data, selected-pair information,
+and fit or plot outputs as supported by the selected command. A run must be
+interpreted in the context of its input coverage, trigger policy, cuts,
+weights, corrections, and fit model.
+
+\subsection{Generation and fast detector simulation}
+
+A separate simulation path uses PYTHIA8 for event generation and DELPHES for
+fast detector simulation. The integration is available through a registered
+runtime adapter and has been smoke-tested in Linux/WSL environments. A
+generator process, tune, PDF, cuts, detector card, normalization, and software
+versions all affect its output.
+
+This is a fast-simulation reference path. It is not the same as full CMS
+detector transport and does not by itself validate agreement with recorded
+data. General process coverage, pileup, a complete correction inventory,
+matched reference samples, and independent cross-section and detector-response
+validation remain delivery work.
+
+\subsection{Analytic educational workbench}
+
+The educational physics path provides selected, bounded calculations. These
+include relativistic four-vectors, ideal-solenoid motion, selected geometry
+crossings, and simplified material or electronics response. Users can inspect
+predicted trajectories and model outputs as teaching aids.
+
+The displayed crossings are model predictions, not measured detector hits.
+The material examples do not constitute complete material transport. A
+separate fixed-momentum vacuum muon-survival exercise is not coupled to the
+track simulation and does not model atmospheric production or shower
+development.
+
+\subsection{Learning and event visualization}
+
+The project includes an offline Z-boson learning workflow and a gallery of
+notebooks. Exercises guide users through event inspection and analysis while
+identifying synthetic fixtures and the limits of each result. Training
+materials and replay-oriented laboratory modules extend the educational
+workflow.
+
+Event displays are intended to help users inspect a selected event and its
+model context. The project can export event views as vendor-neutral OpenUSD
+stages for offline use in compatible viewers. An event display is a
+visualization, not a substitute for the analysis artifact, selection record,
+or scientific validation.
+
+\section{Architecture}
+
+\subsection{System outline}
+
+The repository is a multi-component project. Python provides most current
+analysis and application services; Rust provides selected numerical kernels;
+C++ and Qt are being used for the native desktop rebuild; and external
+generator and detector packages provide a separate fast-simulation route.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.43\textheight,keepaspectratio]{docs/assets/paper-architecture-1.pdf}
+  \caption{System architecture. Solid arrows show runtime or data dependencies. Dashed arrows show publication and verification.}
+  \label{fig:architecture-system}
+\end{figure}
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{P{0.24\textwidth} Y Y}
+\toprule
+\textbf{Component} & \textbf{Role} & \textbf{Current boundary} \\
+\midrule
+Python package &
+Event readers, analysis, physics reference code, CLI, local service, and
+workbench operations. &
+The main integration layer; optional analysis dependencies are installed
+separately. \\
+Rust numerical core &
+Selected physics kernels, exposed to Python through PyO3. &
+Reference and parity backend for a bounded scope; no general speedup claim. \\
+PYTHIA8 and DELPHES &
+External event generation and fast detector simulation. &
+Card- and process-specific; overall physics validation is incomplete. \\
+Native desktop &
+C++20 and Qt 6 Windows Workbench with a packaged Python worker. &
+Supported operations are exposed through a fixed worker interface. \\
+ASP.NET Core site &
+Public project guide and educational website, using Razor Pages and .NET 10. &
+Separate from the local scientific workbench. \\
+FastAPI local surface &
+Compatibility GUI and local service operations for selected workflows. &
+Not the native Qt application and not a hosted collaboration service. \\
+Jupyter and MkDocs &
+Notebook learning material and the engineering handbook. &
+Documentation and educational assets; generated site output is not the
+canonical source. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Repository map}
+
+\begin{longtable}{P{0.28\textwidth} P{0.64\textwidth}}
+\toprule
+\textbf{Path} & \textbf{Contents} \\
+\midrule
+\endhead
+\path{src/heplab/} & Python package: physics, readers, analyses, simulation,
+I/O, schemas, server, laboratory replay, and exports. \\
+\path{kernels/} & Rust numerical core and Python bindings. \\
+\path{desktop/} & Native desktop application sources and build configuration. \\
+\path{web/HEPLab.Web/} & ASP.NET Core project guide and learning website. \\
+\path{notebooks/} & Guided notebooks, including the Z-boson masterclass and
+gallery. \\
+\path{docs/engineering/} & Engineering handbook, requirements, implementation
+evidence, and delivery plans. \\
+\path{docs/scientific-review/} & Scientific scope, verification, review,
+and presentation guidance. \\
+\path{contracts/} & JSON schemas and example data contracts. \\
+\path{manifests/} & Dataset and laboratory input manifests. \\
+\path{tests/} & Python and integration-level regression tests and fixtures. \\
+\path{tools/} & Data acquisition, build helpers, verification tools, and
+documentation checks. \\
+\path{artifacts/} & Preserved example and run outputs; artifacts should be
+interpreted with their accompanying provenance. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Windows desktop and worker protocol}
+
+The native Workbench places user interaction and rendering in Qt Widgets.
+Dedicated widgets render event projections, the OpenGL detector view, and
+scientific plots. \path{desktop/src/ProjectStore.cpp} persists the project index,
+configuration and associated run IDs using Qt's replace-on-commit file writes.
+The view reads result objects produced by the worker and keeps the result and
+its provenance available for subsequent inspection.
+
+\path{desktop/src/WorkerClient.cpp} launches the bundled Python worker using
+\texttt{QProcess}. Requests and replies use newline-delimited JSON over standard
+input and output, with request IDs, named operations, and bounded wait times.
+The worker dispatches through \path{src/heplab/desktop/worker.py} and the
+operation registry. Its separate process gives the Qt client an explicit failure
+boundary. Scientific execution follows the operation's Python path or an
+available native kernel. The loopback FastAPI application is another local
+entry point and persists its own workbench job state in SQLite.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.43\textheight,keepaspectratio]{docs/assets/paper-architecture-2.pdf}
+  \caption{Windows desktop stack and the JSON Lines process boundary.}
+  \label{fig:architecture-desktop}
+\end{figure}
+
+\subsection{Public website and handbook}
+
+The public site uses ASP.NET Core 10 Razor Pages. In \path{web/HEPLab.Web/},
+the content service (\texttt{SiteContentService}) uses Markdig to render repository
+content and builds navigation, heading and search data. The experiment preview
+service reads bundled example JSON. The detector client projects the supplied
+three-dimensional geometry and event coordinates onto an HTML Canvas 2D
+surface. Visitors browse precomputed experiments and download selected inputs
+or results. Scientific computation runs through the local entry points in
+Figure~\ref{fig:architecture-system}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.35\textheight,keepaspectratio]{docs/assets/paper-architecture-3.pdf}
+  \caption{Public website request, content and event-preview paths.}
+  \label{fig:architecture-web}
+\end{figure}
+
+Figure~\ref{fig:architecture-web} shows these publishing and viewing paths.
+The MkDocs handbook is built independently from the public website. The
+editable Mermaid source and figure rebuild command are under
+\path{docs/engineering/paper-architecture.md}.
+
+\section{Data and analysis methods}
+
+\subsection{Inputs and contracts}
+
+The current project uses schema-v1 event normalization in its established
+reader paths. Contracts under \path{contracts/} define additional and
+proposed interfaces, including dataset, detector, run-plan, and event-chunk
+structures. The proposed event schema v2 is a target for a versioned
+migration; it should not be described as the schema used by every existing
+artifact.
+
+The CMS path works with dataset manifests and half-open source-entry ranges
+\([i_0,i_1)\). When acquiring a pinned file, HEPLab can compare its size and
+Adler-32 checksum with the manifest. The selected branches of the NanoAOD
+\texttt{Events} tree are read in chunks using Uproot and Awkward. Normalized
+events carry source identities and the available object and trigger semantics.
+The raw cache can reuse the same chunks across certification policies because
+certification is applied after cache lookup. The cache key includes the source
+and branch plan. Per-key locking and staged publication protect cache entries
+against concurrent writers and interrupted writes. Figure~\ref{fig:architecture-data}
+shows how the normalized event stream feeds selection and inference.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.37\textheight,keepaspectratio]{docs/assets/paper-architecture-4.pdf}
+  \caption{Recorded NanoAOD data flow from pinned input to a fit or reference comparison.}
+  \label{fig:architecture-data}
+\end{figure}
+
+\subsection{Analysis and statistics}
+
+For an accepted muon with reconstructed \(p_T,\eta,\phi\), the analysis uses
+\(p_x=p_T\cos\phi\), \(p_y=p_T\sin\phi\), \(p_z=p_T\sinh\eta\) and
+\(E=\sqrt{m_\mu^2+p_T^2\cosh^2\eta}\) in natural units. The pair mass is
+\[
+ m_{\mu\mu}=\sqrt{(E_1+E_2)^2-\lVert\mathbf p_1+\mathbf p_2\rVert^2}.
+\]
+Measurement mode ranks opposite-charge candidates by \(p_{T,1}+p_{T,2}\),
+breaks ties by the original object order, and only then applies the mass
+window. The ordering removes an explicit preference for a target mass.
+Trigger, reconstruction and acceptance can still shape the spectrum.
+
+The histogram keeps signed sums of weights and squared weights. If multiple
+candidates contribute from event \(e\) to bin \(b\), define their total
+contribution as \(W_{eb}=\sum_{i\in(e,b)}w_i\). The event-level variance
+estimate for that bin is \(\sum_e W_{eb}^2\). Candidates from the same event
+can also populate different bins, which requires off-diagonal event covariance
+for a shape test. The closure implementation rejects clustered inputs when
+that covariance is unavailable. For supported independent-bin inputs, it
+propagates covariance through the normalization \(f_b=y_b/S\), where
+\(S=\sum_j y_j\), using
+\[
+ J_{bj}=\frac{\delta_{bj}-f_b}{S},\qquad C_f=J C_y J^{\mathsf T}.
+\]
+The constraint \(\sum_b f_b=1\) removes one degree of freedom. Reported
+statistical comparisons state which covariance terms they include.
+
+A simulated sample's normalization is tied to its cross section, integrated
+luminosity, filter efficiency, and generator-weight convention. Negative
+generator weights must be preserved where present. Data and simulation should
+not be compared as though they were interchangeable: era, object definitions,
+triggers, weights, and correction compatibility all matter.
+
+The data-analysis workflow is useful for reproducible exploration and
+teaching. Precision efficiency, trigger, momentum-scale, and systematic
+uncertainties require further sourced inputs, matched samples, and review
+before supporting measurement claims.
+
+\subsection{Provenance and saved results}
+
+A useful result should identify its input dataset or simulation settings, event
+range or sample scope, relevant configuration, software/model versions,
+selection and fit choices, and validation status. The project's engineering
+direction favors content-addressed inputs and immutable result artifacts.
+Current workflows provide provenance features, but the engineering handbook
+records further work needed to capture a complete source snapshot, all
+correction payloads, random state, runtime details, and output identity in a
+fully preserved bundle.
+
+\section{Scientific models and evidence}
+
+\subsection{Charged-particle transport and detector response}
+
+With path length \(s\) in metres, momentum in GeV/\(c\), and charge \(q\)
+in elementary-charge units, the magnetic-only equations integrated by the
+workbench are
+\[
+ \frac{\mathrm d\mathbf x}{\mathrm ds}=\widehat{\mathbf p},\qquad
+ \frac{\mathrm d\mathbf p}{\mathrm ds}=
+ kq\,\widehat{\mathbf p}\times\mathbf B(\mathbf x),\qquad
+ k=0.299792458\,\frac{\mathrm{GeV}/c}{\mathrm T\,\mathrm m}.
+\]
+In a constant axial field the transverse radius is \(p_T/(k|qB_z|)\).
+The ideal transport computes the helix and its forward intersections with
+specified cylinders and disks. The bounded tracker-field route evaluates
+the field at four stage positions per classical RK4 step. Its nominal step
+is restricted to 1--10 mm and can be reduced by a curvature limit or near a
+domain boundary. The implementation monitors momentum-norm drift before
+its corrective renormalization. Comparing RK4 with SciPy's DOP853 solver
+under the same field isolates integration differences. The separate
+field-reference comparison addresses the field representation itself.
+
+The educational material model treats a homogeneous slab as a continuous
+mean-loss step and applies a projected Gaussian scattering core using the
+Highland approximation in its stated thickness regime. The stopping-power
+table determines the mean energy loss. Digitization is a separate map from
+the modeled deposit to an illustrative electronics response. Random draws
+are addressed by seed, event, object and stage so that changes to an
+unrelated stage need not shift the earlier draws. The optional PyO3 route
+exposes selected Rust kernels and can combine steps within one call across
+the Python/native boundary.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{docs/assets/paper-architecture-5.pdf}
+  \caption{Analytic transport and its numerical checks, alongside the optional card-driven PYTHIA8--DELPHES chain.}
+  \label{fig:architecture-physics}
+\end{figure}
+
+PYTHIA8 generates particle-level events for a specified process. DELPHES
+applies card-based detector response and writes reconstructed-like collections
+to ROOT. The Python adapter records the selected cards, seed and runtime
+inputs for replay. Detector-card response, a simplified analytic trajectory,
+and the reconstructed objects in CMS NanoAOD therefore enter the project with
+different provenance and physical assumptions.
+
+\subsection{Model domains}
+
+\begin{longtable}{P{0.24\textwidth} P{0.36\textwidth} P{0.32\textwidth}}
+\toprule
+\textbf{Model or workflow} & \textbf{Evidence available} & \textbf{Limit of the claim} \\
+\midrule
+\endhead
+Four-vector and kinematics &
+Analytic reference calculations with selected independent checks and Rust
+parity evidence. &
+Applies to the checked primitives and their stated numeric domains; it does not
+validate a detector model. \\
+Uniform-field motion &
+Closed-form ideal-solenoid trajectories and comparisons for selected
+field-translation calculations. &
+Idealized or bounded field models; crossings are predictions, not measured
+tracks. \\
+Geometry and surfaces &
+Selected cylinders, disks, and sourced display geometry are implemented. &
+Not complete CMS geometry, alignment, conditions, or material navigation. \\
+Silicon energy loss &
+A sourced mean-stopping table fit has a held-out table check. &
+A mean response check is not full stochastic transport or detector
+calibration. \\
+Material and electronics &
+Educational thin-slab response and deposit-to-ADC examples. &
+Simplified validity domain; full stochastic interactions, pileup, and calibrated
+electronics response remain open. \\
+Muon response transfer &
+A coarse DELPHES-based transfer model has bounded reference checks. &
+Not an experimental CMS calibration or a universally valid muon response. \\
+PYTHIA8--DELPHES &
+A runtime adapter and smoke-tested fast-simulation chain. &
+Results depend on the process and card; this is not full CMS simulation or
+general closure evidence. \\
+CMS resonance regression &
+A mass-independent candidate policy and event-disjoint split are used in the
+current low-mass regression. &
+The split is from one source file, and the frozen aggregate gate fails at
+$\Upsilon(2S)$. It is not independent-dataset validation. \\
+Muon survival lesson &
+An isolated fixed-momentum vacuum survival calculation is available. &
+Not an atmospheric muon, air-shower, or coupled detector-transport model. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Fidelity language}
+
+The engineering handbook distinguishes analytic/toy calculations, calibrated
+parametric detector response, DELPHES fast simulation, and optional detailed
+transport such as Geant4. These levels answer different questions. A model may
+be helpful at one level and still lack evidence at another. In particular:
+
+\begin{itemize}
+  \item An analytic formula can be verified against a closed form without
+  establishing that its assumptions describe the CMS detector.
+  \item A software-reference comparison can show agreement with a pinned
+  implementation without establishing agreement with experimental data.
+  \item A data regression can check a named sample and selection without
+  validating a general simulation or a full reconstruction chain.
+  \item Passing software tests establishes behavior covered by those tests; it
+  does not prove physical accuracy outside the checked cases.
+\end{itemize}
+
+\subsection{Current scientific assessment}
+
+The defensible description is an educational simulator with specific checked
+submodels and an early-stage HEP data-analysis workflow. Some kinematic,
+ideal-field, material-table, and field-reference calculations have bounded
+evidence. The analytic detector is not a complete transport or reconstruction
+model.
+
+The current low-mass CMS regression corrects a prior target-dependent
+candidate-selection problem and splits events before fitting. Its aggregate
+reference gate still fails at the $\Upsilon(2S)$ peak, and its training and
+held-out events come from the same source file. The data result is therefore
+exploratory and must not be described as independent experimental calibration.
+
+\section{Numerical and statistical results}
+\label{sec:measured-evidence}
+
+\subsection{Transport and event display}
+
+For transverse motion in a uniform axial field, the Lorentz force rotates
+the momentum at fixed magnitude. In the units used here,
+\[
+ R[\mathrm{m}] =
+ \frac{p_T[\mathrm{GeV}/c]}{0.299792458\,|q/e|\,|B[\mathrm{T}]|},
+ \qquad
+ s_{\mathrm{chord}}=R-\sqrt{R^2-(L/2)^2},
+\]
+where \(L\) is the chord length. Reversing the charge reverses the signed
+curvature. Zero field gives a straight track. The convergence test uses the
+same RK4 step as the Python tracker but disables momentum renormalization
+and fits endpoint error against the exact orbit. The six step lengths span
+125 to \(3.90625\,\mathrm{mm}\).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.79\linewidth]{docs/assets/rk4-convergence.png}
+  \caption{Endpoint error for a one-metre uniform-field orbit on log--log
+  axes. The fitted slope is 3.99985. The dashed line shows fourth-order
+  scaling, for which halving the step reduces the error by about 16.}
+\end{figure}
+
+The 18 OAE comparisons vary momentum, pseudorapidity, and charge. RK4 and
+DOP853 use the same pinned field function, a matched path length, and
+separate solvers. The maximum discrepancy was \(3.29\times10^{-12}\,\mathrm{m}\).
+The maximum monitored relative momentum drift before renormalization was
+\(6.66\times10^{-16}\). A separate boundary case terminated at
+\(1.15334\,\mathrm{m}\). That field-limit check concerns the domain of the
+model. Accuracy against the actual CMS field would require independent
+measurements or run-era conditions evidence.
+
+The cover shows entry 4 of \path{tests/golden/delphes_sample.root}.
+PYTHIA8 8.312 generated the \(13\,\mathrm{TeV}\) dimuon events with seed 42
+and DELPHES 3.5.1 reconstructed them with the CMS card. HEPLab propagates
+the two reconstructed momentum vectors from the origin in an ideal
+solenoid. The projections depict extrapolated paths rather than measured
+detector hits. The committed fixture retains original physical leaf values
+in a compact ROOT projection.
+
+\subsection{Frozen and separate-file CMS comparisons}
+
+The frozen regression uses a single-window likelihood. Within the declared
+mass window, its probability density is a mixture of a truncated Gaussian
+signal and a normalized exponential continuum. Optimizer starting values and
+mean bounds matter when a window contains a weak peak, a neighboring tail,
+or a large background contribution.
+
+The frozen result uses an event-disjoint split within one file. Its
+\(\Upsilon(2S)\) held-out mean is \(9.974000\,\mathrm{GeV}\). The
+\(-49.30\,\mathrm{MeV}\) residual exceeds the original tolerance of
+\(30\,\mathrm{MeV}\). The original report, selected pairs, and threshold are preserved.
+On Apple Silicon, the single default initialization reached a different
+local solution at \(10.04031\,\mathrm{GeV}\), inside the same tolerance.
+Archival replay reoptimizes from the saved basin and reports the
+default-start fit separately. This sensitivity limits the interpretation
+of the single-peak likelihood.
+
+The exploratory check uses a different certified Run2016G file in CERN Open
+Data record 30522. The declared range was \([100000,300000)\). The source
+size and Adler-32 were verified. Of 200,000 certified entries, 2,717 fired
+a specified \(\Upsilon\) trigger, 2,618 furnished a selected pair, and
+1,809 fell in the joint fit window of \(8.85\) to \(10.85\,\mathrm{GeV}\).
+Selected event identities had zero overlap with the frozen development
+fixture. The source files belong to the same data-taking campaign.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+State & Legacy fit & Binned fit & Joint mean & Residual \\
+      & (GeV) & (GeV) & (GeV) & (MeV) \\
+\midrule
+\(\Upsilon(1S)\) & 9.44312 & 9.44155 & \(9.44479\pm0.00514\) & \(-15.51\) \\
+\(\Upsilon(2S)\) & 10.03763 & 10.02140 & \(10.01359\pm0.00992\) & \(-9.67\) \\
+\(\Upsilon(3S)\) & 10.34000 & 10.34000 & \(10.32484\pm0.01167\) & \(-30.36\) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The joint fit uses three Gaussian peaks with separately fitted means and
+a common width, plus an exponential background. For bin \(b\), it obtains the
+expected count \(\lambda_b\) by integrating these components over the bin
+edges, then minimizes the Poisson negative log-likelihood
+\(\sum_b[\lambda_b-n_b\log\lambda_b]\) up to a data-only constant. The
+shared width limits the flexibility of the overlapping peaks. The baseline uses a binned
+single-peak likelihood in each original window. Both single-window
+\(\Upsilon(3S)\) means reached the lower mean bound. In the joint fit this
+state missed the \(30\,\mathrm{MeV}\) diagnostic tolerance by
+\(0.36\,\mathrm{MeV}\), with a fit error of \(11.67\,\mathrm{MeV}\).
+All 100 seeded Poisson injections converged without bound hits. Observed
+coverage of nominal 95\% intervals was 95\%, 92\%, and 93\%, with
+mean biases of \(+0.30\), \(+1.17\), and \(-0.80\,\mathrm{MeV}\).
+These are same-model statistical tests. They leave detector corrections,
+line-shape mismatch, and systematic uncertainty outside the study.
+
+\subsection{Rust and Python comparison}
+
+On a fixed Windows CPU fixture, the composite trajectory operation was
+measured after 50 warm-ups and over 500 calls per route. Python took
+\(1.178\,\mathrm{ms}\) median and \(1.719\,\mathrm{ms}\) at the 95th
+percentile. The freshly built Rust/PyO3 route took \(0.283\) and
+\(0.497\,\mathrm{ms}\). Four fixtures agreed within numerical comparison
+tolerances. The pre-encoded PyO3 path had a \(0.083\,\mathrm{ms}\) median
+and Python-only JSON encoding and decoding had a \(0.177\,\mathrm{ms}\)
+median. These per-operation timings describe a fixed workload.
+
+\section{Verification and release practice}
+
+HEPLab maintains a traceability approach connecting requirements, contracts,
+implementations, acceptance cases, and evidence artifacts. Verification may
+include structural contract checks, analytic numerical references, statistical
+checks, reader fixtures, integration cases, fault recovery, packaging, and
+physics comparisons. These evidence types are complementary rather than
+interchangeable.
+
+A release claim should identify:
+\begin{itemize}
+  \item the exact model, software version, configuration, and valid domain;
+  \item the data or simulation identity and event coverage;
+  \item the independent reference or acceptance case used;
+  \item the result, tolerance, and uncertainty treatment; and
+  \item unresolved limitations or failed gates that affect interpretation.
+\end{itemize}
+
+Documentation and schema checkers can detect broken links, malformed
+contracts, or inconsistent identifiers. They cannot establish that an
+algorithm is scientifically correct. Likewise, a successful build or test suite
+does not amount to independent physics review.
+
+The verified Windows run passed 446 Python tests with a freshly built Rust
+extension, including offline ROOT projections, cache and artifact
+recovery, concurrent publication, and the frozen resonance replay. Four
+gallery notebooks and the offline Z masterclass ran in fresh kernels with
+the fit required to converge. Ruff, mypy, wheel packaging, Mermaid, and the
+strict handbook build were checked separately.
+
+\section{Current implementation status}
+
+\begin{longtable}{P{0.24\textwidth} P{0.38\textwidth} P{0.30\textwidth}}
+\toprule
+\textbf{Area} & \textbf{Current state} & \textbf{Open work or boundary} \\
+\midrule
+\endhead
+CMS data &
+NanoAOD reader, certification, a range-aware cache, native-branch ROOT fixtures,
+and a checksum-verified separate file slice. &
+Production-scale throughput, broad independent samples, full correction
+inventory, and complete preservation evidence. \\
+Dimuon analysis &
+Candidate selection, mass spectra, cutflows, fits, and an exploratory CMS
+reference workflow. &
+The low-mass aggregate gate fails at $\Upsilon(2S)$; trigger, efficiency,
+correction, and systematic evidence remain limited. \\
+Rust core &
+Numerical core and PyO3 binding with parity checks for bounded primitives. &
+No general performance claim; broader platform packaging remains a release
+gate. \\
+External simulation &
+PYTHIA8--DELPHES integration and runtime smoke path. &
+General processes, matched reference MC, pileup, and independent physics
+validation. \\
+Educational physics &
+Analytic motion, selected geometry and material models, survival lesson,
+event inspection, and offline Z-boson learning material. &
+The model domains are intentionally limited and must remain visible to users. \\
+Native desktop &
+C++20/Qt 6 native Workbench rebuild is underway. &
+Scientific-service integration, persistence, platform acceptance, installer,
+and signing work remain. \\
+Website and handbook &
+ASP.NET Core project guide and MkDocs-authored engineering handbook. &
+Public deployment and release ownership are separate from local documentation
+builds. \\
+Laboratory replay &
+Device-profile, event, acquisition, and replay-oriented project components. &
+A supported physical device and its end-to-end measurement validation need
+their own evidence. \\
+\bottomrule
+\end{longtable}
+
+\section{Priorities and roadmap}
+
+The project should progress according to evidence and dependencies, rather than
+feature count alone. The near-term priorities documented in the repository are:
+
+\begin{enumerate}
+  \item Strengthen the CMS data foundation with appropriate independent
+  samples, correction and trigger provenance, and exact source coverage.
+  \item Investigate the frozen resonance failure and the separate-file
+  differences with predeclared models and additional data-taking periods.
+  \item Match CMS data with a suitable official simulation sample before making
+  detector-response or closure claims.
+  \item Continue calibration and held-out checks for each detector model and
+  keep out-of-domain behavior explicit.
+  \item Integrate the native desktop shell with versioned scientific services,
+  run state, persistence, event views, and platform-specific acceptance work.
+  \item Complete accessible learning materials, human review, packaging,
+  preservation, and a fresh-environment release review.
+\end{enumerate}
+
+Detailed requirements, priority assignments, and acceptance evidence are
+maintained in \path{docs/engineering/requirements.json},
+\path{docs/engineering/implementation-evidence.json}, and the numbered
+engineering handbook chapters. A roadmap item should be considered complete
+only when its implementation and evidence agree.
+
+\section{Getting started}
+
+The following commands reflect the repository's documented development entry
+points. Optional dependencies and external runtimes are needed for specific
+workflows.
+
+\subsection{Python analysis package}
+
+\begin{lstlisting}
+uv sync --locked --python 3.12 --extra analysis
+uv run --offline --no-sync heplab run dimuon --simulation --input examples/dimuon/synthetic-events.json --output artifacts/quickstart-dimuon.json
+uv run --offline --no-sync heplab reproduce artifacts/quickstart-dimuon.json
+uv run --offline --no-sync heplab plot artifacts/quickstart-dimuon.json
+\end{lstlisting}
+
+The quickstart selects one dimuon from three synthetic events and verifies
+the replay digest. Reproduce the paper figures and bounds from the repository
+root with the locked analysis environment.
+
+\begin{lstlisting}
+uv run --offline --no-sync python tools/render_paper_event.py
+uv run --offline --no-sync python tools/verify_curvature.py --plot artifacts/rk4-convergence.png
+uv run --no-sync python -m tools.verify_upsilon_holdout --output artifacts/upsilon-separate-file-v1.json
+\end{lstlisting}
+
+The dimuon input may be a JSON list of schema-v1 events or an object containing
+an \texttt{events} list; the reader also supports NanoAOD ROOT input. Plotting,
+fitting, parquet caching, and ROOT reading may require optional dependencies.
+Consult the operations handbook before acquiring data or relying on a
+particular runtime.
+
+\subsection{Local interfaces and documentation}
+
+\begin{lstlisting}
+dotnet run --project web/HEPLab.Web
+mkdocs build --strict
+cmake --preset windows-ninja
+\end{lstlisting}
+
+The site, engineering handbook, and native Qt application are separate
+entry points. The Windows portable package ships a local Python worker
+and can run the analytic example offline.
+
+\section{Licensing, data use, and attribution}
+
+The HEPLab source is licensed under Apache-2.0; the repository's
+\path{LICENSE} is authoritative. CERN Open Data records have their own
+record-level terms and should be cited by their persistent identifiers and
+exact data provenance. A result should preserve the record, file or entry
+subset, and certification payload used.
+
+External software and simulation content have separate terms. In particular,
+PYTHIA licensing and citation obligations must be reviewed for any redistributed
+binary or container. The HEPLab source license does not replace dependency,
+dataset, or generated-content obligations.
+
+\section{Further reading}
+
+This document is a summary. The following repository materials are the
+operational and technical sources for specific questions:
+
+\begin{itemize}
+  \item \textbf{Repository overview:} \path{README.md}.
+  \item \textbf{Engineering handbook and current delivery plan:}
+  \path{docs/engineering/README.md},
+  \path{docs/engineering/implementation.md},
+  \path{docs/engineering/17-delivery-plan.md}.
+  \item \textbf{Scientific assessment and validation:}
+  \path{docs/scientific-review/01_PROJECT_OVERVIEW.md},
+  \path{docs/scientific-review/02_PHYSICS_VALIDATION.md},
+  \path{docs/scientific-review/10_EXECUTIVE_ASSESSMENT.md}.
+  \item \textbf{CMS data and analysis:}
+  \path{docs/engineering/02-data-supply.md},
+  \path{docs/engineering/09-analysis.md},
+  \path{docs/engineering/cms-physics-regression-v2.md},
+  \path{docs/engineering/19-sources.md}.
+  \item \textbf{Simulation and educational models:}
+  \path{docs/engineering/05-generation.md},
+  \path{docs/engineering/06-transport.md},
+  \path{docs/engineering/07-detector-response.md},
+  \path{docs/engineering/material-response.md},
+  \path{docs/engineering/learning-platform.md}.
+  \item \textbf{Desktop status:}
+  \path{docs/engineering/desktop-rebuild-audit.md},
+  \path{docs/engineering/gui-design.md}.
+  \item \textbf{External starting points:}
+  \href{https://opendata.cern.ch/record/30522}{CMS Open Data record 30522},
+  \href{https://opendata.cern.ch/record/14220}{2016 certified-run record 14220},
+  \href{https://pythia.org/documentation/}{PYTHIA documentation},
+  \href{https://delphes.github.io/workbook/}{DELPHES workbook}.
+\end{itemize}
+
+\end{document}
+

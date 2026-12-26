@@ -22,9 +22,13 @@ def publish(path: str | Path, value: dict) -> Path:
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        # A hard link atomically creates a new name and cannot replace an existing parent.
+        # Windows rename refuses an existing destination. POSIX rename can replace
+        # it, so use an exclusive hard link on POSIX.
         try:
-            os.link(stage, target)
+            if os.name == "nt":
+                stage.rename(target)
+            else:
+                os.link(stage, target)
         except FileExistsError:
             if target.read_bytes() != data:
                 raise ValueError(f"immutable artifact already exists: {target}") from None

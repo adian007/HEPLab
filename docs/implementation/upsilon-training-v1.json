@@ -1,0 +1,143 @@
+{
+  "schema": "upsilon-training-v1",
+  "validation": "exploratory",
+  "source": "CMS Open Data 30522, v2 development file, training split",
+  "source_sha256": "29eadbb853b3c9acd48aba263ac7f77880525cba11ce8f55dac0155710fb7266",
+  "spec_sha256": "c639b231015863e31ad911c691865218ed5caf1b096605e9c52b8118e50733eb",
+  "study_sha256": "344e68801cafdf17c33d0be4885d1aec92830cf1325e514b33c1b2d520b34c77",
+  "training_pairs": 2048,
+  "model": "three Gaussian peaks in 1S, 2S, 3S order, shared width, exponential or flat background",
+  "backend": "NumPy, SciPy and iminuit",
+  "limitations": [
+    "Fit errors are statistical. Overlapping variations are correlated.",
+    "Trigger OR is fixed. No trigger matching, momentum correction or systematic uncertainty.",
+    "Widths include selection and model effects. No new independent validation."
+  ],
+  "fits": {
+    "inclusive": {
+      "entries": 1369,
+      "status": "fit_ok",
+      "peaks": [
+        {
+          "mean_gev": 9.44947188302652,
+          "error_gev": 0.006190168193201728,
+          "residual_gev": -0.010828116973479851
+        },
+        {
+          "mean_gev": 10.01243747955825,
+          "error_gev": 0.011754139125865315,
+          "residual_gev": -0.010822520441751138
+        },
+        {
+          "mean_gev": 10.360294622226832,
+          "error_gev": 0.01458567992340054,
+          "residual_gev": 0.005094622226831547
+        }
+      ],
+      "width_gev": 0.09945275363820409,
+      "parameters_at_bounds": [],
+      "migrad_valid": true,
+      "accurate_covariance": true
+    },
+    "flat_background": {
+      "entries": 1369,
+      "status": "fit_ok",
+      "peaks": [
+        {
+          "mean_gev": 9.448290492726223,
+          "error_gev": 0.006082938477570465,
+          "residual_gev": -0.012009507273777587
+        },
+        {
+          "mean_gev": 10.010902850624326,
+          "error_gev": 0.011974436550409528,
+          "residual_gev": -0.012357149375674226
+        },
+        {
+          "mean_gev": 10.355006107253255,
+          "error_gev": 0.015132925654839369,
+          "residual_gev": -0.00019389274674530554
+        }
+      ],
+      "width_gev": 0.09879692962003396,
+      "parameters_at_bounds": [],
+      "migrad_valid": true,
+      "accurate_covariance": true
+    },
+    "both_abs_eta_below_1p2": {
+      "entries": 684,
+      "status": "fit_ok",
+      "peaks": [
+        {
+          "mean_gev": 9.452904373516724,
+          "error_gev": 0.00571217965317139,
+          "residual_gev": -0.007395626483276629
+        },
+        {
+          "mean_gev": 10.022643522413063,
+          "error_gev": 0.010489456718694612,
+          "residual_gev": -0.0006164775869379469
+        },
+        {
+          "mean_gev": 10.339994943773153,
+          "error_gev": 0.013245633722704042,
+          "residual_gev": -0.015205056226847091
+        }
+      ],
+      "width_gev": 0.07255056618491348,
+      "parameters_at_bounds": [],
+      "migrad_valid": true,
+      "accurate_covariance": true
+    },
+    "any_abs_eta_at_least_1p2": {
+      "entries": 685,
+      "status": "fit_ok",
+      "peaks": [
+        {
+          "mean_gev": 9.437660472955347,
+          "error_gev": 0.013255601667768069,
+          "residual_gev": -0.022639527044653107
+        },
+        {
+          "mean_gev": 9.98829533424776,
+          "error_gev": 0.02444010946647257,
+          "residual_gev": -0.03496466575224133
+        },
+        {
+          "mean_gev": 10.379576880836966,
+          "error_gev": 0.027108227448301214,
+          "residual_gev": 0.024376880836966208
+        }
+      ],
+      "width_gev": 0.1364863027073333,
+      "parameters_at_bounds": [],
+      "migrad_valid": true,
+      "accurate_covariance": true
+    },
+    "both_pt_at_least_4_gev": {
+      "entries": 1292,
+      "status": "fit_ok",
+      "peaks": [
+        {
+          "mean_gev": 9.451709728583971,
+          "error_gev": 0.006167078654526037,
+          "residual_gev": -0.008590271416029083
+        },
+        {
+          "mean_gev": 10.015269806986375,
+          "error_gev": 0.011631024199460605,
+          "residual_gev": -0.007990193013625912
+        },
+        {
+          "mean_gev": 10.361321497139746,
+          "error_gev": 0.014299709766227409,
+          "residual_gev": 0.006121497139746523
+        }
+      ],
+      "width_gev": 0.09932214705798938,
+      "parameters_at_bounds": [],
+      "migrad_valid": true,
+      "accurate_covariance": true
+    }
+  }
+}

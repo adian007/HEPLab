@@ -10,8 +10,9 @@ ak = pytest.importorskip("awkward")
 np = pytest.importorskip("numpy")
 uproot = pytest.importorskip("uproot")
 
+from heplab.io.certification import LumiMask  # noqa: E402
 from heplab.io.xrootd import iter_chunks  # noqa: E402
-from heplab.readers.nanoaod import normalize_entry  # noqa: E402
+from heplab.readers.nanoaod import GENPART_BRANCHES, normalize_entry, read  # noqa: E402
 
 
 def nano_columns(count=4):
@@ -53,6 +54,36 @@ def test_SCHEMA_006_generator_weight_preserved():
         normalize_entry(ak.Array(nano_columns(1))[0], is_data=False)
 
 
+def test_NANOAOD_reader_yields_normalized_columnar_batches_and_bounds_truth_branches(tmp_path):
+    path = tmp_path / "columnar.root"
+    columns = nano_columns(3)
+    columns.update(
+        {
+            "genWeight": np.array([-1.0, 1.0, 2.0]),
+            "GenPart_pt": ak.Array([[45.0], [], [25.0]]),
+            "GenPart_eta": ak.Array([[0.1], [], [0.2]]),
+            "GenPart_phi": ak.Array([[0.2], [], [0.3]]),
+            "GenPart_mass": ak.Array([[0.105], [], [0.105]]),
+            "GenPart_pdgId": ak.Array([[13], [], [13]]),
+            "GenPart_status": ak.Array([[1], [], [1]]),
+            "GenPart_genPartIdxMother": ak.Array([[-1], [], [0]]),
+            "GenPart_statusFlags": ak.Array([[1], [], [1]]),
+        }
+    )
+    with uproot.recreate(path) as root:
+        root["Events"] = columns
+
+    batch = next(read(path, is_data=False, entry_start=1, entry_stop=3, source_id="fixture"))
+    assert isinstance(batch, ak.Array)
+    assert len(batch) == 2
+    events = batch.to_list()
+    assert events[0]["EventInfo"]["source_entry"] == 1
+    assert events[1]["EventInfo"]["source_entry"] == 2
+    assert events[0]["Muon"][1]["object_id"] == 1
+    assert events[1]["GenParticle"][0]["parent_idx"] == 0
+    assert "GenPart_statusFlags" not in GENPART_BRANCHES
+
+
 def test_DATA_002_N_then_M_and_full_have_exact_coverage(tmp_path, monkeypatch):
     root_path = tmp_path / "tiny.root"
     with uproot.recreate(root_path) as root:
@@ -82,15 +113,61 @@ def test_DATA_002_N_then_M_and_full_have_exact_coverage(tmp_path, monkeypatch):
     complete = list(iter_chunks("fixture", chunk_size=2))
     assert [(d["entry_start"], d["entry_stop"]) for d, _ in complete] == [(0, 2), (2, 4)]
     assert [event["EventInfo"]["event"] for _, chunk in complete for event in chunk] == [0, 1, 2, 3]
-    assert all(d["integrity"] == "declared_only" for d, _ in complete)
+    assert all(d["integrity"] == "source_checksum_verified" for d, _ in complete)
+    assert all(d["integrity_method"] == "local_bytes" for d, _ in complete)
     with pytest.raises(ValueError, match="fewer events"):
         list(iter_chunks("fixture", sample=5))
     with pytest.raises(ValueError, match="disagrees"):
         list(iter_chunks("fixture", sample=1, is_data=False))
 
 
+def test_DATA_007_certification_does_not_change_raw_chunk_cache_key(tmp_path, monkeypatch):
+    root_path = tmp_path / "tiny.root"
+    with uproot.recreate(root_path) as root:
+        root["Events"] = nano_columns()
+    folder = tmp_path / "catalog"
+    folder.mkdir()
+    manifest = {
+        "schema": "heplab-dataset-manifest/v0",
+        "name": "fixture",
+        "kind": "data",
+        "format": "NANOAOD",
+        "record": 1,
+        "files": [
+            {
+                "url": str(root_path),
+                "size_bytes": root_path.stat().st_size,
+                "entries": 4,
+                "adler32": f"{zlib.adler32(root_path.read_bytes()) & 0xFFFFFFFF:08x}",
+            }
+        ],
+    }
+    (folder / "fixture.yaml").write_text(yaml.safe_dump(manifest))
+    first_mask_path, second_mask_path = tmp_path / "first.json", tmp_path / "second.json"
+    first_mask_path.write_text('{"1": [[1, 5]]}', encoding="utf-8")
+    second_mask_path.write_text('{"1": []}', encoding="utf-8")
+    monkeypatch.setenv("HEPLAB_MANIFEST_DIR", str(folder))
+    monkeypatch.setenv("HEPLAB_CACHE_DIR", str(tmp_path / "cache"))
+
+    first_descriptor, first_events = next(
+        iter_chunks("fixture", sample=1, lumi_mask=LumiMask(first_mask_path))
+    )
+    second_descriptor, second_events = next(
+        iter_chunks("fixture", sample=1, lumi_mask=LumiMask(second_mask_path))
+    )
+    assert first_descriptor["certification_sha256"] != second_descriptor["certification_sha256"]
+    assert first_events[0]["EventInfo"]["certified"] is True
+    assert second_events[0]["EventInfo"]["certified"] is False
+    cache_entries = [
+        path
+        for path in (tmp_path / "cache").iterdir()
+        if path.is_dir() and not path.name.startswith(".")
+    ]
+    assert len(cache_entries) == 1
+
+
 def test_SCHEMA_003_DELPHES_isolation_does_not_fabricate_ID_or_pixel_seed(tmp_path):
-    from heplab.readers.delphes import read
+    from heplab.readers.delphes import read, read_events
 
     path = tmp_path / "delphes.root"
     with uproot.recreate(path) as root:
@@ -106,7 +183,9 @@ def test_SCHEMA_003_DELPHES_isolation_does_not_fabricate_ID_or_pixel_seed(tmp_pa
             "Photon.IsolationVar": ak.Array([[0.1]]),
             "Event.Weight": ak.Array([[-1.0]]),
         }
-    event = next(read(path))
+    batch = next(read(path))
+    assert isinstance(batch, ak.Array)
+    event = next(read_events(path))
     assert event["Muon"][0]["iso"] == 0.05
     assert event["Muon"][0]["quality_flags"] is None
     assert event["Photon"][0]["has_pixel_seed"] is None

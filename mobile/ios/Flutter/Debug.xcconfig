@@ -1,0 +1,2 @@
+#include "Generated.xcconfig"
+OTHER_LDFLAGS = $(inherited) -force_load "$(PROJECT_DIR)/Flutter/libheplab_portable.a" -Wl,-u,_heplab_field_v1 -Wl,-u,_heplab_tracker_v1 -Wl,-u,_heplab_silicon_v1 -Wl,-u,_heplab_silicon_v2 -Wl,-u,_heplab_cascade_v1 -Wl,-u,_heplab_result_v1

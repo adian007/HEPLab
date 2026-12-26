@@ -5,6 +5,9 @@ use serde_json::{json, Value};
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    FieldLab {
+        config: crate::field_lab::Config,
+    },
     TraceCmsTracker {
         state: TrackState,
         path_length_m: f64,
@@ -56,10 +59,19 @@ enum Request {
         particles: Vec<response::Particle>,
         config: response::ResponseConfig,
     },
+    Trajectory {
+        state: TrackState,
+        surfaces: Vec<crate::trajectory::NamedSurface>,
+        exit_surfaces: Vec<crate::trajectory::NamedSurface>,
+        bz_tesla: f64,
+        max_path_m: f64,
+        step_m: f64,
+    },
 }
 
 fn execute(request: Request) -> crate::Result<Value> {
     Ok(match request {
+        Request::FieldLab { config } => crate::field_lab::run(config, || false)?,
         Request::TraceCmsTracker {
             state,
             path_length_m,
@@ -108,6 +120,21 @@ fn execute(request: Request) -> crate::Result<Value> {
             histogram.snapshot()?
         }
         Request::Simulate { particles, config } => response::simulate(&particles, &config)?,
+        Request::Trajectory {
+            state,
+            surfaces,
+            exit_surfaces,
+            bz_tesla,
+            max_path_m,
+            step_m,
+        } => crate::trajectory::trajectory(crate::trajectory::TrajectoryRequest {
+            state,
+            surfaces,
+            exit_surfaces,
+            bz_tesla,
+            max_path_m,
+            step_m,
+        })?,
     })
 }
 

@@ -4,13 +4,14 @@ import copy
 import json
 import math
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
 from heplab.analyses.dimuon.run import process
 from heplab.cli import main
 from heplab.io.artifacts import publish
-from heplab.io.cache import cache_key, open_cached, write_json_events
+from heplab.io.cache import cache_key, open_cached, quarantine, write_json_events
 from heplab.io.certification import LumiMask
 from heplab.io.provenance import config_hash, source_snapshot
 
@@ -126,10 +127,46 @@ def test_DATA_005_uncommitted_and_unsafe_cache_paths_reject(tmp_path, monkeypatc
     key = "a" * 64
     (tmp_path / key).mkdir()
     (tmp_path / key / "events.json").write_text("[]")
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(ValueError, match="commit marker"):
         open_cached(key)
     with pytest.raises(ValueError):
         open_cached("../outside")
+
+
+@pytest.mark.parametrize("corruption", [None, [], {"cache_version": 2, "payload": "events.json"}])
+def test_cache_recovers_corrupt_metadata_without_quarantining_the_new_chunk(
+    tmp_path, monkeypatch, corruption
+):
+    monkeypatch.setenv("HEPLAB_CACHE_DIR", str(tmp_path))
+    key = "b" * 64
+    descriptor = {"entry_start": 0, "entry_stop": 1}
+    marker = write_json_events(key, [event()], descriptor=descriptor).parent / "commit.json"
+    if corruption is None:
+        marker.unlink()
+    else:
+        marker.write_text(json.dumps(corruption), encoding="utf-8")
+    with pytest.raises(ValueError, match="cache commit"):
+        open_cached(key, expected=descriptor)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        moved = list(pool.map(lambda _: quarantine(key, expected=descriptor), range(2)))
+    assert len([path for path in moved if path is not None]) == 1
+    write_json_events(key, [event()], descriptor=descriptor)
+    assert quarantine(key, expected=descriptor) is None
+    assert open_cached(key, expected=descriptor) == [event()]
+
+
+def test_failed_artifact_publication_cleans_the_stage(tmp_path, monkeypatch):
+    target = tmp_path / "result.json"
+
+    def interrupted(*_args):
+        raise OSError("interrupted staging")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("heplab.io.artifacts.os.fsync", interrupted)
+        with pytest.raises(OSError, match="interrupted"):
+            publish(target, {"value": 1})
+    assert list(tmp_path.iterdir()) == []
+    assert publish(target, {"value": 1}) == target
 
 
 @pytest.mark.parametrize("value", [{"x": float("nan")}, {"x": object()}, {1: "nonstring"}])
@@ -155,6 +192,27 @@ def test_TRUST_003_artifact_is_immutable(tmp_path):
     with pytest.raises(ValueError, match="immutable"):
         publish(target, {"x": 2})
     assert target.read_bytes() == original
+
+
+def test_artifact_concurrent_publish_keeps_only_the_winning_payload(tmp_path):
+    target = tmp_path / "result.json"
+    ready = Barrier(2)
+
+    def write(value):
+        ready.wait(timeout=5)
+        try:
+            publish(target, {"value": value})
+        except ValueError as exc:
+            assert "immutable artifact already exists" in str(exc)
+            return None
+        return value
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [value for value in pool.map(write, [1, 2]) if value is not None]
+
+    assert len(results) == 1
+    assert json.loads(target.read_text(encoding="utf-8")) == {"value": results[0]}
+    assert list(tmp_path.iterdir()) == [target]
 
 
 def test_ANA_001_JSON_event_limit_is_respected(tmp_path):
